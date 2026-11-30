@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { formatEuros } from '#/lib/format'
@@ -11,15 +11,21 @@ import { Guess } from '#/ui/Guess'
 import { Numpad } from '#/ui/Numpad'
 import { PriceOutput } from '#/ui/PriceOutput'
 import { RaisedButton } from '#/ui/RaisedButton'
+import { StoreBadge } from '#/ui/StoreBadge'
 
 export const Route = createFileRoute('/')({
   component: Puzzle,
   pendingComponent: LoadingScreen,
   loader: async () => {
-    const currentGameId = gameStore.getState().currentGameId
+    const { currentGameId, games } = gameStore.getState()
     const puzzles = await fetchPuzzles()
-    const puzzle = await fetchPuzzle(currentGameId || puzzles.puzzles[0])
-    return { puzzle }
+    const lastGame = Object.values(games).sort(
+      (a, b) => b.startedAt - a.startedAt,
+    )[0]
+    const puzzle = await fetchPuzzle(
+      currentGameId || lastGame?.puzzleId || puzzles.puzzles[0],
+    )
+    return { puzzle, puzzles }
   },
 })
 
@@ -40,7 +46,7 @@ function LoadingScreen() {
 
 function Puzzle() {
   const { puzzle } = Route.useLoaderData()
-  const currentGameId = useStore(gameStore, (state) => state.currentGameId)
+  const game = useStore(gameStore, (state) => state.games[puzzle.id])
 
   return (
     <main className="flex h-dvh items-center justify-center overflow-hidden">
@@ -49,7 +55,7 @@ function Puzzle() {
           <Rounds />
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-white p-2 shadow-md dark:bg-stone-800 sm:p-3">
-          {puzzle.id === currentGameId ? <Game /> : <Start />}
+          {game ? <Game /> : <Start />}
         </div>
       </div>
     </main>
@@ -57,10 +63,8 @@ function Puzzle() {
 }
 
 function Game() {
-  const game = useStore(
-    gameStore,
-    (state) => state.games[state.currentGameId || '-'],
-  )
+  const { puzzle } = Route.useLoaderData()
+  const game = useStore(gameStore, (state) => state.games[puzzle.id])
 
   if (!game) {
     // this sound never happen
@@ -68,7 +72,7 @@ function Game() {
   }
 
   if (game.completedAt) {
-    return <>Summary!</>
+    return <Summary />
   }
 
   return (
@@ -84,7 +88,20 @@ function Start() {
   const startGame = useStore(gameStore, (state) => state.startGame)
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-6 p-4 text-center">
+      <div>
+        <h1 className="text-[clamp(28px,4vw,40px)] font-bold text-orange-700 dark:text-orange-300">
+          PREISLE
+        </h1>
+        <p className="mt-3 text-[clamp(16px,1.5vw,20px)]">
+          Was kostet dein Einkauf?
+        </p>
+      </div>
+      <p className="max-w-md text-[clamp(14px,1.3vw,18px)]">
+        Errate die Preise von 5 Artikeln. Du hast jeweils 6 Versuche. Je näher
+        du dran bist, desto besser. Bei einem exakten Treffer gibt es 20 %
+        Rabatt!
+      </p>
       <div className="h-20 w-full text-[clamp(18px,2vw,26px)]">
         <RaisedButton
           color="highlight"
@@ -95,6 +112,108 @@ function Start() {
           Start!
         </RaisedButton>
       </div>
+    </div>
+  )
+}
+
+function Summary() {
+  const { puzzle, puzzles } = Route.useLoaderData()
+  const router = useRouter()
+  const game = useStore(gameStore, (state) => state.games[puzzle.id])
+  const games = useStore(gameStore, (state) => state.games)
+  const startGame = useStore(gameStore, (state) => state.startGame)
+  const [now, setNow] = useState(Date.now)
+  const [shareMessage, setShareMessage] = useState('')
+  const nextId = puzzles.puzzles[0]
+  const available = nextId !== puzzle.id && !games[nextId]
+  const remaining = Math.max(
+    0,
+    Math.ceil((new Date(puzzles.nextAvailableAt).getTime() - now) / 1000),
+  )
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    if (remaining === 0 && !available) {
+      void router.invalidate()
+    }
+  }, [remaining, available, router])
+
+  if (!game) return null
+
+  const countdown = [
+    Math.floor(remaining / 3600),
+    Math.floor(remaining / 60) % 60,
+    remaining % 60,
+  ]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
+
+  async function share() {
+    const date = puzzle.id.split('-').reverse().join('.')
+    const guesses = game!.rounds
+      .map((round) =>
+        round.guesses
+          .map(({ evaluation }) => {
+            if (evaluation.band === 'exact') return '❇️'
+            if (evaluation.band === 'win') return '✅'
+            if (evaluation.band === 'close') {
+              return evaluation.direction === 'lower' ? '↘️' : '↗️'
+            }
+            return evaluation.direction === 'lower' ? '⬇️' : '⬆️'
+          })
+          .join(''),
+      )
+      .join('\n')
+    const text = `Preisle ${date}\nMein Einkauf: ${formatEuros(game!.total)}\n\n${guesses}\n\nSpiel auf: preisle.timo.wtf`
+    try {
+      if (navigator.share) {
+        await navigator.share({ text })
+      } else {
+        await navigator.clipboard.writeText(text)
+        setShareMessage('Ergebnis kopiert!')
+      }
+    } catch {
+      setShareMessage('Teilen nicht möglich.')
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-4 text-center">
+      <h1 className="text-[clamp(24px,3vw,36px)] font-bold text-orange-700 dark:text-orange-300">
+        EINKAUF ERLEDIGT!
+      </h1>
+      <p>Dein Gesamtpreis</p>
+      <p className="text-[clamp(32px,5vw,48px)] font-bold">
+        {formatEuros(game.total)}
+      </p>
+      <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
+        <RaisedButton color="secondary" onClick={() => void share()}>
+          ERGEBNIS TEILEN
+        </RaisedButton>
+      </div>
+      {shareMessage && <output>{shareMessage}</output>}
+      {available ? (
+        <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
+          <RaisedButton
+            color="highlight"
+            onClick={() => {
+              startGame(nextId)
+              void router.invalidate()
+            }}
+          >
+            NÄCHSTES SPIEL
+          </RaisedButton>
+        </div>
+      ) : (
+        <p>
+          Nächstes Spiel in{' '}
+          <span className="whitespace-nowrap">{countdown}</span>
+        </p>
+      )}
     </div>
   )
 }
@@ -117,7 +236,16 @@ function ProductDisplay() {
         <span>{round.index + 1} / 5</span>
       </div>
       <div className="flex min-h-0 flex-1 gap-2 sm:gap-3 border-y border-stone-200 dark:border-stone-700">
-        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-white dark:bg-stone-200">
+        <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center bg-white dark:bg-stone-200">
+          <div className="absolute top-1 left-1">
+            <StoreBadge store={article.store} />
+          </div>
+          {article.discounted && (
+            <span className="absolute right-1 bottom-2 -rotate-6 bg-red-600 py-1 pr-2 pl-4 text-[clamp(10px,1vw,13px)] font-bold leading-tight text-white [clip-path:polygon(0_50%,10px_0,100%_0,100%_100%,10px_100%)]">
+              <span className="absolute top-1/2 left-1.5 h-1 w-1 -translate-y-1/2 rounded-full bg-white" />
+              IM ANGEBOT!
+            </span>
+          )}
           <div className="aspect-square h-full max-w-full">
             <img
               className="h-full w-full object-contain"
@@ -130,6 +258,12 @@ function ProductDisplay() {
       </div>
       <div className="shrink-0 pt-2 text-[clamp(18px,2vw,24px)] font-bold leading-tight">
         {article.name}
+      </div>
+      <div className="shrink-0 text-[clamp(10px,1vw,13px)] text-stone-500 dark:text-stone-400">
+        Preisstand:{' '}
+        {new Date(article.checkedAt).toLocaleDateString('de-DE', {
+          timeZone: 'Europe/Berlin',
+        })}
       </div>
     </section>
   )
@@ -235,24 +369,6 @@ function PriceEntry() {
     endGame()
   }
 
-  if (round.completedAt && round.index === 4) {
-    const band = round.guesses.at(-1)?.evaluation.band
-
-    return (
-      <section className="grid min-h-0 flex-3 grid-rows-[minmax(0,1fr)_minmax(0,4fr)_minmax(0,1fr)] gap-1 sm:gap-2">
-        <PriceOutput
-          value={formatEuros(article.price)}
-          variant={band === 'win' || band === 'exact' ? 'success' : 'error'}
-        />
-        <div className="min-h-0 text-[clamp(18px,2vw,26px)]">
-          <RaisedButton color="highlight" onClick={() => handleEnd()}>
-            FERTIG
-          </RaisedButton>
-        </div>
-      </section>
-    )
-  }
-
   if (round.completedAt) {
     const band = round.guesses.at(-1)?.evaluation.band
 
@@ -262,9 +378,21 @@ function PriceEntry() {
           value={formatEuros(article.price)}
           variant={band === 'win' || band === 'exact' ? 'success' : 'error'}
         />
+        <div className="min-h-0 flex flex-col items-center justify-center text-center">
+          <p className="text-[clamp(18px,2vw,26px)] font-bold text-orange-700 dark:text-orange-300">
+            {band === 'exact'
+              ? 'PUNKTGENAU! −20 % RABATT'
+              : band === 'win'
+                ? 'GUT GETROFFEN!'
+                : 'BEIM NÄCHSTEN MAL!'}
+          </p>
+        </div>
         <div className="min-h-0 text-[clamp(18px,2vw,26px)]">
-          <RaisedButton color="highlight" onClick={() => handleNext()}>
-            WEITER
+          <RaisedButton
+            color="highlight"
+            onClick={() => (round.index === 4 ? handleEnd() : handleNext())}
+          >
+            {round.index === 4 ? 'SPIEL BEENDEN' : 'NÄCHSTER ARTIKEL'}
           </RaisedButton>
         </div>
       </section>

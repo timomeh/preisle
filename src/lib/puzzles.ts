@@ -1,6 +1,28 @@
 export async function fetchPuzzles() {
+  const now = new Date()
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+  const tomorrow = new Date(`${today}T00:00:00Z`)
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+  const tomorrowDate = tomorrow.toISOString().slice(0, 10)
+  // Berlin's daylight-saving transitions happen after midnight.
+  const offset = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Berlin',
+    timeZoneName: 'shortOffset',
+  })
+    .formatToParts(new Date(`${tomorrowDate}T00:00:00Z`))
+    .find((part) => part.type === 'timeZoneName')?.value
+  const hours = Number(offset?.replace('GMT', '') || '0')
+
   return {
-    puzzles: ['2026-11-30'],
+    puzzles: [today],
+    nextAvailableAt: new Date(
+      tomorrow.getTime() - hours * 60 * 60 * 1000,
+    ).toISOString(),
   }
 }
 
@@ -11,7 +33,7 @@ export async function fetchPuzzle(puzzleId: string) {
       {
         short: 'Vollmilch',
         name: 'Frische Vollmilch 3,5 %, 1 Liter',
-        store: 'REWE',
+        store: 'LIDL',
         location: 'Internet',
         image: '/milk.svg',
         checkedAt: Date.now(),

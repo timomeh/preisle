@@ -76,6 +76,21 @@ export const gameStore = createStore<GameStore>()(
 
       endGame: () => {
         set((state) => {
+          invariant(state.currentGameId, 'end game: no current game id')
+
+          const currentGame = state.games[state.currentGameId]
+          invariant(currentGame, 'end game: game nonexistent')
+          invariant(
+            currentGame.rounds.length === 5 &&
+              currentGame.rounds.at(-1)?.completedAt,
+            'end game: game not finished',
+          )
+
+          currentGame.total = currentGame.rounds.reduce(
+            (total, round) => total + round.subtotal,
+            0,
+          )
+          currentGame.completedAt = Date.now()
           state.currentGameId = null
         })
       },
@@ -101,7 +116,7 @@ export const gameStore = createStore<GameStore>()(
           currentRound.subtotal += price
 
           if (evaluation.band === 'exact') {
-            currentRound.subtotal *= 0.8
+            currentRound.subtotal = Math.round(currentRound.subtotal * 0.8)
           }
 
           // round is over
