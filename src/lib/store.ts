@@ -6,7 +6,7 @@ import type { Evaluation } from './score'
 
 import { invariant } from './invariant'
 
-type PuzzleId = string
+type PuzzleId = number
 
 type Guess = {
   price: number

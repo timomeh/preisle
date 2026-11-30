@@ -22,9 +22,11 @@ export const Route = createFileRoute('/')({
     const lastGame = Object.values(games).sort(
       (a, b) => b.startedAt - a.startedAt,
     )[0]
-    const puzzle = await fetchPuzzle(
-      currentGameId || lastGame?.puzzleId || puzzles.puzzles[0],
-    )
+    const latestId = puzzles.puzzles
+      .filter((id) => id <= Date.now())
+      .sort((a, b) => b - a)[0]
+    const puzzleId = currentGameId ?? lastGame?.puzzleId ?? latestId
+    const puzzle = puzzleId === undefined ? null : await fetchPuzzle(puzzleId)
     return { puzzle, puzzles }
   },
 })
@@ -33,11 +35,9 @@ function LoadingScreen() {
   return (
     <main className="flex h-dvh items-center justify-center overflow-hidden">
       <div className="flex h-full min-h-0 max-h-200 w-full max-w-135 flex-col gap-2">
-        <div className="h-[15%] max-h-28 min-h-0 shrink-0">
-          <Rounds />
-        </div>
+        <div className="h-[15%] max-h-28 min-h-0 shrink-0"></div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-white p-2 shadow-md dark:bg-stone-800 sm:p-3">
-          Loading...
+          Momentle, lade Daten...
         </div>
       </div>
     </main>
@@ -45,17 +45,47 @@ function LoadingScreen() {
 }
 
 function Puzzle() {
-  const { puzzle } = Route.useLoaderData()
-  const game = useStore(gameStore, (state) => state.games[puzzle.id])
+  const { puzzle, puzzles } = Route.useLoaderData()
+  const game = useStore(gameStore, (state) => puzzle && state.games[puzzle.id])
+  const router = useRouter()
+  const [now, setNow] = useState(Date.now)
+  const nextId = puzzles.puzzles
+    .filter((id) => id > now)
+    .sort((a, b) => a - b)[0]
+
+  useEffect(() => {
+    if (puzzle) return
+    const clock = setInterval(() => setNow(Date.now()), 1000)
+    const interval = setInterval(() => void router.invalidate(), 60000)
+    return () => {
+      clearInterval(clock)
+      clearInterval(interval)
+    }
+  }, [puzzle, router])
+
+  useEffect(() => {
+    if (!puzzle && puzzles.puzzles.some((id) => id <= now))
+      void router.invalidate()
+  }, [puzzle, puzzles, now, router])
 
   return (
     <main className="flex h-dvh items-center justify-center overflow-hidden">
       <div className="flex h-full min-h-0 max-h-200 w-full max-w-135 flex-col gap-2">
         <div className="h-[15%] max-h-28 min-h-0 shrink-0">
-          <Rounds />
+          {puzzle && <Rounds />}
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-white p-2 shadow-md dark:bg-stone-800 sm:p-3">
-          {game ? <Game /> : <Start />}
+          {!puzzle ? (
+            <div className="flex flex-1 items-center justify-center p-4 text-center">
+              {nextId === undefined
+                ? 'Noch kein Spiel verfügbar. Schau bald wieder vorbei!'
+                : `Nächstes Spiel in ${formatCountdown(Math.ceil((nextId - now) / 1000))}`}
+            </div>
+          ) : game ? (
+            <Game />
+          ) : (
+            <Start />
+          )}
         </div>
       </div>
     </main>
@@ -63,7 +93,8 @@ function Puzzle() {
 }
 
 function Game() {
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const game = useStore(gameStore, (state) => state.games[puzzle.id])
 
   if (!game) {
@@ -84,7 +115,8 @@ function Game() {
 }
 
 function Start() {
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const startGame = useStore(gameStore, (state) => state.startGame)
 
   return (
@@ -117,19 +149,24 @@ function Start() {
 }
 
 function Summary() {
-  const { puzzle, puzzles } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle, puzzles } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const router = useRouter()
   const game = useStore(gameStore, (state) => state.games[puzzle.id])
   const games = useStore(gameStore, (state) => state.games)
   const startGame = useStore(gameStore, (state) => state.startGame)
   const [now, setNow] = useState(Date.now)
   const [shareMessage, setShareMessage] = useState('')
-  const nextId = puzzles.puzzles[0]
-  const available = nextId !== puzzle.id && !games[nextId]
-  const remaining = Math.max(
-    0,
-    Math.ceil((new Date(puzzles.nextAvailableAt).getTime() - now) / 1000),
-  )
+  const nextId = puzzles.puzzles
+    .filter((id) => id > puzzle.id && id <= now && !games[id])
+    .sort((a, b) => b - a)[0]
+  const nextAvailableAt = puzzles.puzzles
+    .filter((id) => id > now && !games[id])
+    .sort((a, b) => a - b)[0]
+  const remaining =
+    nextAvailableAt === undefined
+      ? null
+      : Math.max(0, Math.ceil((nextAvailableAt - now) / 1000))
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000)
@@ -137,23 +174,17 @@ function Summary() {
   }, [])
 
   useEffect(() => {
-    if (remaining === 0 && !available) {
-      void router.invalidate()
-    }
-  }, [remaining, available, router])
+    const interval = setInterval(() => void router.invalidate(), 60000)
+    return () => clearInterval(interval)
+  }, [router])
 
   if (!game) return null
 
-  const countdown = [
-    Math.floor(remaining / 3600),
-    Math.floor(remaining / 60) % 60,
-    remaining % 60,
-  ]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':')
-
   async function share() {
-    const date = puzzle.id.split('-').reverse().join('.')
+    const date = new Date(puzzle.id).toLocaleDateString('de-DE', {
+      timeZone: 'Europe/Berlin',
+    })
+
     const guesses = game!.rounds
       .map((round) =>
         round.guesses
@@ -168,6 +199,7 @@ function Summary() {
           .join(''),
       )
       .join('\n')
+
     const text = `Preisle ${date}\nMein Einkauf: ${formatEuros(game!.total)}\n\n${guesses}\n\nSpiel auf: preisle.timo.wtf`
     try {
       if (navigator.share) {
@@ -196,7 +228,7 @@ function Summary() {
         </RaisedButton>
       </div>
       {shareMessage && <output>{shareMessage}</output>}
-      {available ? (
+      {nextId !== undefined ? (
         <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
           <RaisedButton
             color="highlight"
@@ -208,20 +240,35 @@ function Summary() {
             NÄCHSTES SPIEL
           </RaisedButton>
         </div>
-      ) : (
+      ) : remaining !== null ? (
         <p>
           Nächstes Spiel in{' '}
-          <span className="whitespace-nowrap">{countdown}</span>
+          <span className="whitespace-nowrap">
+            {formatCountdown(remaining)}
+          </span>
         </p>
+      ) : (
+        <p>Das nächste Spiel ist noch nicht angekündigt.</p>
       )}
     </div>
   )
 }
 
+function formatCountdown(remaining: number) {
+  return [
+    Math.floor(remaining / 3600),
+    Math.floor(remaining / 60) % 60,
+    remaining % 60,
+  ]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
+}
+
 function ProductDisplay() {
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId || '-']?.rounds.at(-1),
+    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
   )
 
   if (!round) return null
@@ -270,9 +317,10 @@ function ProductDisplay() {
 }
 
 function Guesses() {
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId || '-']?.rounds.at(-1),
+    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
   )
 
   if (!round) return null
@@ -326,9 +374,10 @@ function PriceEntry() {
   const [errInput, setErrInput] = useState(false)
   const errTimeout = useRef<NodeJS.Timeout>(null)
 
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId || '-']?.rounds.at(-1),
+    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
   )
 
   const addGuess = useStore(gameStore, (state) => state.addGuess)
@@ -424,9 +473,10 @@ function PriceEntry() {
 }
 
 function Rounds() {
-  const { puzzle } = Route.useLoaderData()
+  const { puzzle: loadedPuzzle } = Route.useLoaderData()
+  const puzzle = loadedPuzzle!
   const rounds =
-    useStore(gameStore, (state) => state.games[puzzle.id || '-']?.rounds) ?? []
+    useStore(gameStore, (state) => state.games[puzzle.id]?.rounds) ?? []
   const articles = puzzle.rounds
 
   return (

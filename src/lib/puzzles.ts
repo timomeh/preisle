@@ -17,16 +17,23 @@ export async function fetchPuzzles() {
     .formatToParts(new Date(`${tomorrowDate}T00:00:00Z`))
     .find((part) => part.type === 'timeZoneName')?.value
   const hours = Number(offset?.replace('GMT', '') || '0')
+  const next = tomorrow.getTime() - hours * 60 * 60 * 1000
+  const todayOffset = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Berlin',
+    timeZoneName: 'shortOffset',
+  })
+    .formatToParts(new Date(`${today}T00:00:00Z`))
+    .find((part) => part.type === 'timeZoneName')?.value
+  const todayHours = Number(todayOffset?.replace('GMT', '') || '0')
+  const current =
+    new Date(`${today}T00:00:00Z`).getTime() - todayHours * 60 * 60 * 1000
 
   return {
-    puzzles: [today],
-    nextAvailableAt: new Date(
-      tomorrow.getTime() - hours * 60 * 60 * 1000,
-    ).toISOString(),
+    puzzles: [current, next],
   }
 }
 
-export async function fetchPuzzle(puzzleId: string) {
+export async function fetchPuzzle(puzzleId: number) {
   return {
     id: puzzleId,
     rounds: [
