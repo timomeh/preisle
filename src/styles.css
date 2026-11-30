@@ -1,15 +1,10 @@
 @import 'tailwindcss';
 
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#app {
-  min-height: 100%;
-}
-
-body {
-  margin: 0;
+@layer base {
+  html {
+    @apply bg-stone-200 text-stone-800 dark:bg-stone-900 dark:text-stone-100 min-h-dvh;
+    @apply bg-[radial-gradient(var(--color-stone-300)_1px,transparent_1px)] dark:bg-[radial-gradient(var(--color-stone-700)_1px,transparent_1px)] bg-size-[12px_12px];
+    font-family: 'Geist Pixel', monospace;
+    font-synthesis: none;
+  }
 }

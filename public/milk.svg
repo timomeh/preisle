@@ -1,0 +1,18 @@
+<svg width="360" height="400" viewBox="0 0 360 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+<ellipse cx="183" cy="370" rx="117" ry="13" fill="#B9B3A2" opacity=".3"/>
+<path d="M100 83L131 35H247L271 83V344L238 359H100V83Z" fill="#F7F3E5" stroke="#283D35" stroke-width="3" stroke-linejoin="round"/>
+<path d="M100 83L131 35H247L218 83H100Z" fill="#E9E6D8" stroke="#283D35" stroke-width="3" stroke-linejoin="round"/>
+<path d="M218 83L247 35L271 83V344L238 359V99L218 83Z" fill="#DBDCCB" stroke="#283D35" stroke-width="3" stroke-linejoin="round"/>
+<path d="M100 83H218L238 99V359H100V83Z" fill="#F9F8ED" stroke="#283D35" stroke-width="3" stroke-linejoin="round"/>
+<path d="M100 133H238V331H100V133Z" fill="#F4D24E"/>
+<path d="M100 254C125 237 143 253 161 245C180 236 202 224 238 236V331H100V254Z" fill="#4D8064"/>
+<path d="M100 277C130 263 148 276 173 267C200 257 218 261 238 264V331H100V277Z" fill="#315D49"/>
+<path d="M129 62H220" stroke="#9AA99B" stroke-width="3"/>
+<text x="169" y="121" text-anchor="middle" fill="#315D49" font-family="monospace" font-weight="bold" font-size="15" letter-spacing="2">GUT &amp; FRISCH</text>
+<text x="169" y="174" text-anchor="middle" fill="#315D49" font-family="sans-serif" font-weight="900" font-size="31">VOLLMILCH</text>
+<text x="169" y="199" text-anchor="middle" fill="#315D49" font-family="monospace" font-weight="bold" font-size="13" letter-spacing="1">FRISCH &amp; LECKER</text>
+<circle cx="169" cy="228" r="18" fill="#F9F8ED"/>
+<text x="169" y="233" text-anchor="middle" fill="#315D49" font-family="sans-serif" font-weight="bold" font-size="12">3,5%</text>
+<text x="169" y="315" text-anchor="middle" fill="#F9F8ED" font-family="monospace" font-weight="bold" font-size="15">1 LITER</text>
+<path d="M238 99L271 83" stroke="#283D35" stroke-width="3"/>
+</svg>
