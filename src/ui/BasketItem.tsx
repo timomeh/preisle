@@ -1,15 +1,21 @@
-type BasketItemProps = {
-  number: number
-} & (
-  | { status: 'current'; name: string }
-  | { status: 'completed'; name: string; score: number }
-  | { status: 'pending' }
-)
+import { formatEuros } from '#/lib/format'
 
-export function BasketItem(props: BasketItemProps) {
+export function BasketItem({
+  number,
+  status,
+  name,
+  score,
+  actual,
+}: {
+  number: number
+  status: 'current' | 'completed' | 'pending'
+  name?: string
+  score?: number
+  actual?: number
+}) {
   return (
     <div
-      data-status={props.status}
+      data-status={status}
       className="
         flex h-full min-w-0 flex-col gap-0.5 px-1.5 py-1 sm:px-3 sm:py-2
         text-stone-400
@@ -20,18 +26,23 @@ export function BasketItem(props: BasketItemProps) {
       "
     >
       <div className="flex items-center justify-between gap-1 text-[clamp(11px,1.2vw,15px)]">
-        <span>{props.number}.</span>
-        {props.status === 'completed' && (
-          <span className="whitespace-nowrap rounded-sm bg-orange-100 px-1 text-orange-700 dark:bg-stone-700 dark:text-orange-300">
-            {props.score}
+        <span>{number}.</span>
+        {status === 'current' && <span aria-label="Aktueller Artikel">●</span>}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <span className="line-clamp-1 truncate text-[clamp(11px,1.2vw,15px)] leading-tight">
+          {status === 'pending' ? '–' : name}
+        </span>
+        {!!score && (
+          <span className="text-[clamp(11px,1.2vw,15px)] leading-tight">
+            {formatEuros(score)}
           </span>
         )}
-        {props.status === 'current' && <span aria-label="Aktueller Artikel">●</span>}
-      </div>
-      <div className="flex min-h-0 flex-1 items-center">
-        <span className="line-clamp-2 text-[clamp(11px,1.2vw,15px)] leading-tight">
-          {props.status === 'pending' ? '–' : props.name}
-        </span>
+        {status === 'completed' && actual && (
+          <span className="text-[clamp(11px,1.2vw,15px)] leading-tight line-through opacity-50">
+            {formatEuros(actual)}
+          </span>
+        )}
       </div>
     </div>
   )
