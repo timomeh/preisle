@@ -21,7 +21,7 @@ type Round = {
   subtotal: number
 }
 
-type Game = {
+export type Game = {
   puzzleId: PuzzleId
   startedAt: number
   completedAt: number | null

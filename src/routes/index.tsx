@@ -14,6 +14,7 @@ import { ImageCredit } from '#/ui/ImageCredit'
 import { Numpad } from '#/ui/Numpad'
 import { PriceOutput } from '#/ui/PriceOutput'
 import { RaisedButton } from '#/ui/RaisedButton'
+import { ShareDialog } from '#/ui/ShareDialog'
 import { StoreBadge } from '#/ui/StoreBadge'
 
 export const Route = createFileRoute('/')({
@@ -161,7 +162,6 @@ function Summary() {
   const games = useStore(gameStore, (state) => state.games)
   const startGame = useStore(gameStore, (state) => state.startGame)
   const [now, setNow] = useState(Date.now)
-  const [shareMessage, setShareMessage] = useState('')
   const explanationDialog = useRef<HTMLDialogElement>(null)
   const nextId = puzzles.puzzles
     .filter((id) => id > puzzle.id && id <= now && !games[id])
@@ -186,41 +186,6 @@ function Summary() {
 
   if (!game) return null
 
-  async function share() {
-    const date = new Date(puzzle.id).toLocaleDateString('de-DE', {
-      timeZone: 'Europe/Berlin',
-    })
-
-    const guesses = game!.rounds
-      .map((round) =>
-        round.guesses
-          .map(({ evaluation }) => {
-            if (evaluation.band === 'exact') return '❇️'
-            if (evaluation.band === 'win') return '✅'
-            if (evaluation.band === 'close') {
-              return evaluation.direction === 'lower' ? '↘️' : '↗️'
-            }
-            return evaluation.direction === 'lower' ? '⬇️' : '⬆️'
-          })
-          .join(''),
-      )
-      .join('\n')
-
-    const text = `Preisle ${date}\nMeine Abweichung: ${formatEuros(game!.total)}\n\n${guesses}\n\nKassier mit auf preisle.timo.wtf`
-    try {
-      if (navigator.share) {
-        await navigator.share({ text })
-        track('result_shared', { method: 'share' })
-      } else {
-        await navigator.clipboard.writeText(text)
-        track('result_shared', { method: 'clipboard' })
-        setShareMessage('Ergebnis kopiert!')
-      }
-    } catch {
-      setShareMessage('Teilen nicht möglich.')
-    }
-  }
-
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-4 text-center">
       <h1 className="text-[clamp(24px,3vw,36px)] font-bold text-orange-700 dark:text-orange-300">
@@ -235,12 +200,7 @@ function Summary() {
           ? 'Punktgenau kassiert! Kundschaft und Marktleitung sind begeistert.'
           : 'Trotz kaputtem PC die Kasse gemeistert! Je näher an 0€, desto zufriedener sind Kundschaft und Marktleitung.'}
       </p>
-      <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
-        <RaisedButton color="secondary" onClick={() => void share()}>
-          ERGEBNIS TEILEN
-        </RaisedButton>
-      </div>
-      {shareMessage && <output>{shareMessage}</output>}
+      <ShareDialog game={game} />
       {nextId !== undefined ? (
         <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
           <RaisedButton
