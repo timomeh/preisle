@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
+import { track } from '#/lib/analytics'
 import { formatEuros } from '#/lib/format'
 import { fetchPuzzle, fetchPuzzles } from '#/lib/puzzles'
 import { evaluateGuess } from '#/lib/score'
@@ -141,6 +142,7 @@ function Start() {
             color="highlight"
             onClick={() => {
               startGame(puzzle.id)
+              track('game_started', { puzzle_id: puzzle.id })
             }}
           >
             Start!
@@ -208,8 +210,10 @@ function Summary() {
     try {
       if (navigator.share) {
         await navigator.share({ text })
+        track('result_shared', { method: 'share' })
       } else {
         await navigator.clipboard.writeText(text)
+        track('result_shared', { method: 'clipboard' })
         setShareMessage('Ergebnis kopiert!')
       }
     } catch {
@@ -243,6 +247,7 @@ function Summary() {
             color="highlight"
             onClick={() => {
               startGame(nextId)
+              track('game_started', { puzzle_id: nextId })
               void router.invalidate()
             }}
           >
@@ -262,7 +267,10 @@ function Summary() {
       <button
         type="button"
         className="min-h-8 cursor-pointer text-sm text-orange-700 underline underline-offset-2 dark:text-orange-300"
-        onClick={() => explanationDialog.current?.showModal()}
+        onClick={() => {
+          explanationDialog.current?.showModal()
+          track('rules_opened')
+        }}
       >
         So funktioniert's
       </button>
@@ -448,6 +456,18 @@ function PriceEntry() {
 
     const evaluation = evaluateGuess(guessed, article.price)
     addGuess(guessed, article.price, evaluation)
+    const completedRound = gameStore.getState().games[puzzle.id]?.rounds.at(-1)
+    if (completedRound?.completedAt) {
+      track('round_completed', {
+        puzzle_id: puzzle.id,
+        round: completedRound.index + 1,
+        attempts: completedRound.guesses.length,
+        outcome:
+          evaluation.band === 'exact' || evaluation.band === 'win'
+            ? evaluation.band
+            : 'max_attempts',
+      })
+    }
   }
 
   function handleNext() {
@@ -458,6 +478,13 @@ function PriceEntry() {
   function handleEnd() {
     setDigits('')
     endGame()
+    const completedGame = gameStore.getState().games[puzzle.id]
+    if (completedGame) {
+      track('game_completed', {
+        puzzle_id: puzzle.id,
+        total_difference_cents: completedGame.total,
+      })
+    }
   }
 
   if (round.completedAt) {
