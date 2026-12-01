@@ -480,10 +480,10 @@ function PriceEntry() {
               ? 'PUNKTGENAU! ALLE SIND ZUFRIEDEN!'
               : lastGuess && lastGuess.price > article.price
                 ? close
-                  ? 'KNAPP DRÜBER – DIE KUNDSCHAFT IST ZUFRIEDEN!'
+                  ? 'KNAPP DRÜBER – DIE MARKTLEITUNG IST ZUFRIEDEN!'
                   : 'ZU TEUER – DIE KUNDSCHAFT IST VERÄRGERT!'
                 : close
-                  ? 'KNAPP DRUNTER – DIE MARKTLEITUNG IST ZUFRIEDEN!'
+                  ? 'KNAPP DRUNTER – DIE KUNDSCHAFT IST ZUFRIEDEN!'
                   : 'ZU GÜNSTIG – DIE MARKTLEITUNG IST VERÄRGERT!'}
           </p>
         </div>
