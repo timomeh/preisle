@@ -37,7 +37,7 @@ type GameStoreState = {
 type GameStoreStateActions = {
   startGame: (puzzleId: PuzzleId) => void
   endGame: () => void
-  addGuess: (price: number, evaluation: Evaluation) => void
+  addGuess: (price: number, actual: number, evaluation: Evaluation) => void
   nextRound: () => void
 }
 
@@ -95,7 +95,7 @@ export const gameStore = createStore<GameStore>()(
         })
       },
 
-      addGuess: (price, evaluation) => {
+      addGuess: (price, actual, evaluation) => {
         set((state) => {
           invariant(state.currentGameId, 'add guess: no current game id')
 
@@ -105,7 +105,7 @@ export const gameStore = createStore<GameStore>()(
           const currentRound = currentGame.rounds.at(-1)
           invariant(currentRound, 'add guess: no current round (?)')
           invariant(
-            currentRound.guesses.length < 7,
+            !currentRound.completedAt && currentRound.guesses.length < 6,
             'add guess: too many guesses',
           )
 
@@ -113,11 +113,7 @@ export const gameStore = createStore<GameStore>()(
             price,
             evaluation,
           })
-          currentRound.subtotal += price
-
-          if (evaluation.band === 'exact') {
-            currentRound.subtotal = Math.round(currentRound.subtotal * 0.8)
-          }
+          currentRound.subtotal = Math.abs(price - actual)
 
           // round is over
           if (

@@ -7,7 +7,9 @@ import { fetchPuzzle, fetchPuzzles } from '#/lib/puzzles'
 import { evaluateGuess } from '#/lib/score'
 import { gameStore } from '#/lib/store'
 import { BasketItem } from '#/ui/BasketItem'
+import { GameExplanation } from '#/ui/GameExplanation'
 import { Guess } from '#/ui/Guess'
+import { ImageCredit } from '#/ui/ImageCredit'
 import { Numpad } from '#/ui/Numpad'
 import { PriceOutput } from '#/ui/PriceOutput'
 import { RaisedButton } from '#/ui/RaisedButton'
@@ -38,6 +40,9 @@ function LoadingScreen() {
         <div className="h-[15%] max-h-28 min-h-0 shrink-0"></div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-white p-2 shadow-md dark:bg-stone-800 sm:p-3">
           Momentle, lade Daten...
+        </div>
+        <div className="shrink-0 pb-1 text-center text-xs text-stone-500 dark:text-stone-400">
+          by Timo Mämecke
         </div>
       </div>
     </main>
@@ -87,6 +92,9 @@ function Puzzle() {
             <Start />
           )}
         </div>
+        <div className="shrink-0 pb-1 text-center text-xs text-stone-500 dark:text-stone-400">
+          by Timo Mämecke
+        </div>
       </div>
     </main>
   )
@@ -120,29 +128,24 @@ function Start() {
   const startGame = useStore(gameStore, (state) => state.startGame)
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-6 p-4 text-center">
-      <div>
-        <h1 className="text-[clamp(28px,4vw,40px)] font-bold text-orange-700 dark:text-orange-300">
-          PREISLE
-        </h1>
-        <p className="mt-3 text-[clamp(16px,1.5vw,20px)]">
-          Was kostet dein Einkauf?
-        </p>
-      </div>
-      <p className="max-w-md text-[clamp(14px,1.3vw,18px)]">
-        Errate die Preise von 5 Artikeln. Du hast jeweils 6 Versuche. Je näher
-        du dran bist, desto besser. Bei einem exakten Treffer gibt es 20 %
-        Rabatt!
-      </p>
-      <div className="h-20 w-full text-[clamp(18px,2vw,26px)]">
-        <RaisedButton
-          color="highlight"
-          onClick={() => {
-            startGame(puzzle.id)
-          }}
-        >
-          Start!
-        </RaisedButton>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
+      <div className="my-auto flex w-full flex-col items-center gap-4 text-center sm:gap-5">
+        <div>
+          <h1 className="text-[clamp(28px,4vw,40px)] font-bold text-orange-700 dark:text-orange-300">
+            PREISLE
+          </h1>
+        </div>
+        <GameExplanation />
+        <div className="h-20 w-full shrink-0 text-[clamp(18px,2vw,26px)]">
+          <RaisedButton
+            color="highlight"
+            onClick={() => {
+              startGame(puzzle.id)
+            }}
+          >
+            Start!
+          </RaisedButton>
+        </div>
       </div>
     </div>
   )
@@ -157,6 +160,7 @@ function Summary() {
   const startGame = useStore(gameStore, (state) => state.startGame)
   const [now, setNow] = useState(Date.now)
   const [shareMessage, setShareMessage] = useState('')
+  const explanationDialog = useRef<HTMLDialogElement>(null)
   const nextId = puzzles.puzzles
     .filter((id) => id > puzzle.id && id <= now && !games[id])
     .sort((a, b) => b - a)[0]
@@ -200,7 +204,7 @@ function Summary() {
       )
       .join('\n')
 
-    const text = `Preisle ${date}\nMein Einkauf: ${formatEuros(game!.total)}\n\n${guesses}\n\nSpiel auf: preisle.timo.wtf`
+    const text = `Preisle ${date}\nMeine Abweichung: ${formatEuros(game!.total)}\n\n${guesses}\n\nKassier mit auf preisle.timo.wtf`
     try {
       if (navigator.share) {
         await navigator.share({ text })
@@ -218,9 +222,14 @@ function Summary() {
       <h1 className="text-[clamp(24px,3vw,36px)] font-bold text-orange-700 dark:text-orange-300">
         EINKAUF ERLEDIGT!
       </h1>
-      <p>Dein Gesamtpreis</p>
+      <p>Deine gesamte Abweichung</p>
       <p className="text-[clamp(32px,5vw,48px)] font-bold">
         {formatEuros(game.total)}
+      </p>
+      <p className="text-[clamp(12px,1.2vw,16px)]">
+        {game.total === 0
+          ? 'Punktgenau kassiert! Kundschaft und Marktleitung sind begeistert.'
+          : 'Trotz kaputtem PC die Kasse gemeistert! Je näher an 0€, desto zufriedener sind Kundschaft und Marktleitung.'}
       </p>
       <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
         <RaisedButton color="secondary" onClick={() => void share()}>
@@ -250,6 +259,33 @@ function Summary() {
       ) : (
         <p>Das nächste Spiel ist noch nicht angekündigt.</p>
       )}
+      <button
+        type="button"
+        className="min-h-8 cursor-pointer text-sm text-orange-700 underline underline-offset-2 dark:text-orange-300"
+        onClick={() => explanationDialog.current?.showModal()}
+      >
+        So funktioniert's
+      </button>
+      <dialog
+        ref={explanationDialog}
+        aria-labelledby="explanation-title"
+        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-md bg-white p-4 text-stone-800 shadow-md backdrop:bg-black/50 dark:bg-stone-800 dark:text-stone-100 sm:p-6"
+      >
+        <h2
+          id="explanation-title"
+          className="text-xl font-bold text-orange-700 dark:text-orange-300"
+        >
+          So funktioniert's
+        </h2>
+        <div className="mt-4 flex flex-col gap-4">
+          <GameExplanation />
+        </div>
+        <form method="dialog" className="mt-5 h-12">
+          <RaisedButton type="submit" color="regular" autoFocus>
+            SCHLIESSEN
+          </RaisedButton>
+        </form>
+      </dialog>
     </div>
   )
 }
@@ -293,24 +329,30 @@ function ProductDisplay() {
               IM ANGEBOT!
             </span>
           )}
-          <div className="aspect-square h-full max-w-full">
-            <img
-              className="h-full w-full object-contain"
-              src={article.image}
-              alt="Packung Vollmilch"
-            />
-          </div>
+          <img
+            className="h-full w-full object-contain p-2 sm:p-3"
+            src={article.image}
+            alt={article.name}
+          />
+          {article.imageLabel && (
+            <span className="absolute bottom-2 left-1 max-w-[50%] rounded-sm bg-stone-800 px-2 py-1 text-[clamp(14px,1.5vw,18px)] font-bold leading-tight break-words text-white">
+              {article.imageLabel}
+            </span>
+          )}
         </div>
         <Guesses />
       </div>
       <div className="shrink-0 pt-2 text-[clamp(18px,2vw,24px)] font-bold leading-tight">
         {article.name}
       </div>
-      <div className="shrink-0 text-[clamp(10px,1vw,13px)] text-stone-500 dark:text-stone-400">
-        Preisstand:{' '}
-        {new Date(article.checkedAt).toLocaleDateString('de-DE', {
-          timeZone: 'Europe/Berlin',
-        })}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 text-[clamp(10px,1vw,13px)] text-stone-500 dark:text-stone-400">
+        <span>
+          Preisstand:{' '}
+          {new Date(article.checkedAt).toLocaleDateString('de-DE', {
+            timeZone: 'Europe/Berlin',
+          })}
+        </span>
+        {article.imageCredit && <ImageCredit credit={article.imageCredit} />}
       </div>
     </section>
   )
@@ -405,7 +447,7 @@ function PriceEntry() {
     }
 
     const evaluation = evaluateGuess(guessed, article.price)
-    addGuess(guessed, evaluation)
+    addGuess(guessed, article.price, evaluation)
   }
 
   function handleNext() {
@@ -419,7 +461,9 @@ function PriceEntry() {
   }
 
   if (round.completedAt) {
-    const band = round.guesses.at(-1)?.evaluation.band
+    const lastGuess = round.guesses.at(-1)
+    const band = lastGuess?.evaluation.band
+    const close = band === 'exact' || band === 'win' || band === 'close'
 
     return (
       <section className="grid min-h-0 flex-3 grid-rows-[minmax(0,1fr)_minmax(0,4fr)_minmax(0,1fr)] gap-1 sm:gap-2">
@@ -428,12 +472,19 @@ function PriceEntry() {
           variant={band === 'win' || band === 'exact' ? 'success' : 'error'}
         />
         <div className="min-h-0 flex flex-col items-center justify-center text-center">
-          <p className="text-[clamp(18px,2vw,26px)] font-bold text-orange-700 dark:text-orange-300">
+          <p className="text-[clamp(20px,2.5vw,28px)] font-bold">
+            Abweichung: {formatEuros(round.subtotal)}
+          </p>
+          <p className="text-[clamp(14px,1.5vw,18px)] text-orange-700 dark:text-orange-300">
             {band === 'exact'
-              ? 'PUNKTGENAU! −20 % RABATT'
-              : band === 'win'
-                ? 'GUT GETROFFEN!'
-                : 'BEIM NÄCHSTEN MAL!'}
+              ? 'PUNKTGENAU! ALLE SIND ZUFRIEDEN!'
+              : lastGuess && lastGuess.price > article.price
+                ? close
+                  ? 'KNAPP DRÜBER – DIE KUNDSCHAFT IST ZUFRIEDEN!'
+                  : 'ZU TEUER – DIE KUNDSCHAFT IST VERÄRGERT!'
+                : close
+                  ? 'KNAPP DRUNTER – DIE MARKTLEITUNG IST ZUFRIEDEN!'
+                  : 'ZU GÜNSTIG – DIE MARKTLEITUNG IST VERÄRGERT!'}
           </p>
         </div>
         <div className="min-h-0 text-[clamp(18px,2vw,26px)]">
@@ -495,7 +546,6 @@ function Rounds() {
                 : 'pending'
           }
           name={articles[0]?.short ?? undefined}
-          actual={articles[0]?.price ?? undefined}
           score={rounds[0]?.subtotal}
         />
         <BasketItem
@@ -508,7 +558,6 @@ function Rounds() {
                 : 'pending'
           }
           name={articles[1]?.short ?? undefined}
-          actual={articles[1]?.price ?? undefined}
           score={rounds[1]?.subtotal}
         />
         <BasketItem
@@ -521,7 +570,6 @@ function Rounds() {
                 : 'pending'
           }
           name={articles[2]?.short ?? undefined}
-          actual={articles[2]?.price ?? undefined}
           score={rounds[2]?.subtotal}
         />
         <BasketItem
@@ -534,7 +582,6 @@ function Rounds() {
                 : 'pending'
           }
           name={articles[3]?.short ?? undefined}
-          actual={articles[3]?.price ?? undefined}
           score={rounds[3]?.subtotal}
         />
         <BasketItem
@@ -547,7 +594,6 @@ function Rounds() {
                 : 'pending'
           }
           name={articles[4]?.short ?? undefined}
-          actual={articles[4]?.price ?? undefined}
           score={rounds[4]?.subtotal}
         />
       </div>

@@ -21,6 +21,11 @@ export function StoreBadge({ store }: { store: string }) {
       <span className={`${badge} bg-yellow-300 text-blue-800`}>{store}</span>
     )
   }
+  if (store === 'METRO') {
+    return (
+      <span className={`${badge} bg-blue-800 text-yellow-300`}>{store}</span>
+    )
+  }
   if (store === 'Alnatura') {
     return <span className={`${badge} bg-lime-400 text-black`}>{store}</span>
   }
