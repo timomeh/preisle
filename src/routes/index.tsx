@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { track } from '#/lib/analytics'
@@ -162,7 +162,6 @@ function Summary() {
   const games = useStore(gameStore, (state) => state.games)
   const startGame = useStore(gameStore, (state) => state.startGame)
   const [now, setNow] = useState(Date.now)
-  const explanationDialog = useRef<HTMLDialogElement>(null)
   const nextId = puzzles.puzzles
     .filter((id) => id > puzzle.id && id <= now && !games[id])
     .sort((a, b) => b - a)[0]
@@ -224,23 +223,39 @@ function Summary() {
       ) : (
         <p>Das nächste Spiel ist noch nicht angekündigt.</p>
       )}
+      <ExplanationDialog />
+    </div>
+  )
+}
+
+function ExplanationDialog({ icon = false }: { icon?: boolean }) {
+  const explanationDialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  return (
+    <>
       <button
         type="button"
-        className="min-h-8 cursor-pointer text-sm text-orange-700 underline underline-offset-2 dark:text-orange-300"
+        aria-label={icon ? 'Spielregeln anzeigen' : undefined}
+        className={
+          icon
+            ? 'flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm border border-white text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+            : 'min-h-8 cursor-pointer text-sm text-orange-700 underline underline-offset-2 dark:text-orange-300'
+        }
         onClick={() => {
           explanationDialog.current?.showModal()
           track('rules_opened')
         }}
       >
-        So funktioniert's
+        {icon ? '?' : "So funktioniert's"}
       </button>
       <dialog
         ref={explanationDialog}
-        aria-labelledby="explanation-title"
+        aria-labelledby={titleId}
         className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-md bg-white p-4 text-stone-800 shadow-md backdrop:bg-black/50 dark:bg-stone-800 dark:text-stone-100 sm:p-6"
       >
         <h2
-          id="explanation-title"
+          id={titleId}
           className="text-xl font-bold text-orange-700 dark:text-orange-300"
         >
           So funktioniert's
@@ -254,7 +269,7 @@ function Summary() {
           </RaisedButton>
         </form>
       </dialog>
-    </div>
+    </>
   )
 }
 
@@ -519,8 +534,9 @@ function Rounds() {
 
   return (
     <aside className="flex h-full min-h-0 flex-col overflow-hidden rounded-md bg-white shadow-md dark:bg-stone-800">
-      <div className="shrink-0 bg-orange-600 px-3 py-1 text-[clamp(14px,1.5vw,18px)] text-white">
-        WARENKORB
+      <div className="flex shrink-0 items-center justify-between bg-orange-600 px-3 py-1 text-[clamp(14px,1.5vw,18px)] text-white">
+        <span>WARENKORB</span>
+        <ExplanationDialog icon />
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-5 divide-x divide-stone-200 dark:divide-stone-700">
         <BasketItem

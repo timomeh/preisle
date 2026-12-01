@@ -11,14 +11,15 @@ export function evaluateGuess(guessed: number, actual: number): Evaluation {
     return { direction: 'none', band: 'exact' }
   }
 
-  const winBand = [actual * 0.95, actual * 1.05] as const
-  if (guessed >= winBand[0] && guessed <= winBand[1]) {
+  // Prices are in cents. Compare integer values so fractional-cent limits
+  // never round up to include a guess outside the percentage band.
+  const difference = Math.abs(guessed - actual)
+  if (difference <= 15 && difference * 100 <= actual * 3) {
     return { direction: 'none', band: 'win' }
   }
 
-  const closeBand = [actual * 0.8, actual * 1.2] as const
   return {
     direction: guessed > actual ? 'lower' : 'higher',
-    band: guessed >= closeBand[0] && guessed <= closeBand[1] ? 'close' : 'far',
+    band: difference <= 100 && difference * 5 <= actual ? 'close' : 'far',
   }
 }

@@ -31,7 +31,20 @@ export function GameExplanation() {
           >
             ✓
           </span>
-          <span>Höchstens 5% daneben? Dann wird sofort bezahlt.</span>
+          <span>
+            Höchstens 3% und maximal 15c daneben? Dann wird sofort bezahlt.
+          </span>
+        </li>
+        <li className="flex items-center gap-3 px-3 py-2">
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
+          >
+            ↑↓
+          </span>
+          <span>
+            Bis zu 20% und maximal 1€ daneben? Dann bist du nah dran.
+          </span>
         </li>
         <li className="flex items-center gap-3 px-3 py-2">
           <span
