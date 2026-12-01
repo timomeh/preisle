@@ -16,6 +16,7 @@ type Puzzle = {
     location: string
     image: string
     imageLabel?: string | null
+    imageSource?: 'genai' | null
     checkedAt: number
     discounted: boolean
     price: number

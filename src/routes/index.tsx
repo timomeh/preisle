@@ -313,7 +313,7 @@ function ProductDisplay() {
             </span>
           )}
           <img
-            className="h-full w-full object-contain p-2 sm:p-3"
+            className="h-full w-full object-contain"
             src={article.image}
             alt={article.name}
           />
@@ -335,7 +335,12 @@ function ProductDisplay() {
             timeZone: 'Europe/Berlin',
           })}
         </span>
-        {article.imageCredit && <ImageCredit credit={article.imageCredit} />}
+        {(article.imageCredit || article.imageSource === 'genai') && (
+          <ImageCredit
+            credit={article.imageCredit}
+            imageSource={article.imageSource}
+          />
+        )}
       </div>
     </section>
   )
