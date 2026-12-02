@@ -1,6 +1,12 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useStore } from 'zustand'
+
+import type { Game as GameState } from '#/lib/store'
 
 import { track } from '#/lib/analytics'
 import { formatEuros } from '#/lib/format'
@@ -55,6 +61,21 @@ function Puzzle() {
   const { puzzle, puzzles } = Route.useLoaderData()
   const game = useStore(gameStore, (state) => puzzle && state.games[puzzle.id])
   const router = useRouter()
+  const hash = useRouterState({ select: (state) => state.location.hash })
+  const roundMatch = /^runde-([1-9]\d*)$/.exec(hash)
+  const requestedIndex = roundMatch ? Number(roundMatch[1]) - 1 : -1
+  const selectedIndex =
+    game && game.rounds[requestedIndex]
+      ? requestedIndex
+      : game?.completedAt
+        ? null
+        : (game?.rounds.length ?? 1) - 1
+  const showSummary =
+    !!game?.completedAt && (hash === 'ergebnis' || selectedIndex === null)
+  const viewedIndex = showSummary ? null : selectedIndex
+  const navigateTo = (target: string) => {
+    void router.navigate({ to: '/', hash: target, resetScroll: false })
+  }
   const [now, setNow] = useState(Date.now)
   const nextId = puzzles.puzzles
     .filter((id) => id > now)
@@ -79,7 +100,13 @@ function Puzzle() {
     <main className="flex h-dvh items-center justify-center overflow-hidden">
       <div className="flex h-full min-h-0 max-h-200 w-full max-w-135 flex-col gap-2">
         <div className="h-[15%] max-h-28 min-h-0 shrink-0">
-          {puzzle && <Rounds />}
+          {puzzle && (
+            <Rounds
+              game={game}
+              selectedIndex={game ? viewedIndex : null}
+              navigateTo={navigateTo}
+            />
+          )}
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-white p-2 shadow-md dark:bg-stone-800 sm:p-3">
           {!puzzle ? (
@@ -89,7 +116,11 @@ function Puzzle() {
                 : `Nächstes Spiel in ${formatCountdown(Math.ceil((nextId - now) / 1000))}`}
             </div>
           ) : game ? (
-            <Game />
+            <Game
+              game={game}
+              selectedIndex={viewedIndex}
+              navigateTo={navigateTo}
+            />
           ) : (
             <Start />
           )}
@@ -102,24 +133,26 @@ function Puzzle() {
   )
 }
 
-function Game() {
-  const { puzzle: loadedPuzzle } = Route.useLoaderData()
-  const puzzle = loadedPuzzle!
-  const game = useStore(gameStore, (state) => state.games[puzzle.id])
-
-  if (!game) {
-    // this sound never happen
-    return <Start />
-  }
-
-  if (game.completedAt) {
+function Game({
+  game,
+  selectedIndex,
+  navigateTo,
+}: {
+  game: GameState
+  selectedIndex: number | null
+  navigateTo: (target: string) => void
+}) {
+  if (selectedIndex === null) {
     return <Summary />
   }
 
+  const round = game.rounds[selectedIndex]
+  if (!round) return null
+
   return (
     <>
-      <ProductDisplay />
-      <PriceEntry />
+      <ProductDisplay round={round} />
+      <PriceEntry game={game} round={round} navigateTo={navigateTo} />
     </>
   )
 }
@@ -128,6 +161,7 @@ function Start() {
   const { puzzle: loadedPuzzle } = Route.useLoaderData()
   const puzzle = loadedPuzzle!
   const startGame = useStore(gameStore, (state) => state.startGame)
+  const router = useRouter()
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
@@ -142,6 +176,7 @@ function Start() {
           <RaisedButton
             color="highlight"
             onClick={() => {
+              void router.navigate({ to: '/', hash: '', replace: true })
               startGame(puzzle.id)
               track('game_started', { puzzle_id: puzzle.id })
             }}
@@ -205,6 +240,7 @@ function Summary() {
           <RaisedButton
             color="highlight"
             onClick={() => {
+              void router.navigate({ to: '/', hash: '', replace: true })
               startGame(nextId)
               track('game_started', { puzzle_id: nextId })
               void router.invalidate()
@@ -283,15 +319,9 @@ function formatCountdown(remaining: number) {
     .join(':')
 }
 
-function ProductDisplay() {
+function ProductDisplay({ round }: { round: GameState['rounds'][number] }) {
   const { puzzle: loadedPuzzle } = Route.useLoaderData()
   const puzzle = loadedPuzzle!
-  const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
-  )
-
-  if (!round) return null
-
   const article = puzzle.rounds[round.index]
   if (!article) return null
 
@@ -323,7 +353,7 @@ function ProductDisplay() {
             </span>
           )}
         </div>
-        <Guesses />
+        <Guesses round={round} />
       </div>
       <div className="shrink-0 pt-2 text-[clamp(18px,2vw,24px)] font-bold leading-tight">
         {article.name}
@@ -346,18 +376,7 @@ function ProductDisplay() {
   )
 }
 
-function Guesses() {
-  const { puzzle: loadedPuzzle } = Route.useLoaderData()
-  const puzzle = loadedPuzzle!
-  const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
-  )
-
-  if (!round) return null
-
-  const article = puzzle.rounds[round.index]
-  if (!article) return null
-
+function Guesses({ round }: { round: GameState['rounds'][number] }) {
   const guesses = round.guesses
 
   return (
@@ -399,22 +418,24 @@ function Guesses() {
   )
 }
 
-function PriceEntry() {
+function PriceEntry({
+  game,
+  round,
+  navigateTo,
+}: {
+  game: GameState
+  round: GameState['rounds'][number]
+  navigateTo: (target: string) => void
+}) {
   const [digits, setDigits] = useState('')
   const [errInput, setErrInput] = useState(false)
   const errTimeout = useRef<NodeJS.Timeout>(null)
 
   const { puzzle: loadedPuzzle } = Route.useLoaderData()
   const puzzle = loadedPuzzle!
-  const round = useStore(gameStore, (state) =>
-    state.games[state.currentGameId ?? -1]?.rounds.at(-1),
-  )
-
   const addGuess = useStore(gameStore, (state) => state.addGuess)
   const nextRound = useStore(gameStore, (state) => state.nextRound)
   const endGame = useStore(gameStore, (state) => state.endGame)
-
-  if (!round) return null
 
   const article = puzzle.rounds[round.index]
   if (!article) return null
@@ -451,13 +472,17 @@ function PriceEntry() {
   }
 
   function handleNext() {
-    setDigits('')
-    nextRound()
+    if (round.index === game.rounds.length - 1) {
+      setDigits('')
+      nextRound()
+    }
+    navigateTo(`runde-${round.index + 2}`)
   }
 
   function handleEnd() {
     setDigits('')
     endGame()
+    navigateTo('ergebnis')
     const completedGame = gameStore.getState().games[puzzle.id]
     if (completedGame) {
       track('game_completed', {
@@ -497,9 +522,19 @@ function PriceEntry() {
         <div className="min-h-0 text-[clamp(18px,2vw,26px)]">
           <RaisedButton
             color="highlight"
-            onClick={() => (round.index === 4 ? handleEnd() : handleNext())}
+            onClick={() =>
+              round.index === puzzle.rounds.length - 1
+                ? game.completedAt
+                  ? navigateTo('ergebnis')
+                  : handleEnd()
+                : handleNext()
+            }
           >
-            {round.index === 4 ? 'SPIEL BEENDEN' : 'NÄCHSTER ARTIKEL'}
+            {round.index === puzzle.rounds.length - 1
+              ? game.completedAt
+                ? 'ZUM ERGEBNIS'
+                : 'SPIEL BEENDEN'
+              : 'NÄCHSTER ARTIKEL'}
           </RaisedButton>
         </div>
       </section>
@@ -530,80 +565,57 @@ function PriceEntry() {
   )
 }
 
-function Rounds() {
+function Rounds({
+  game,
+  selectedIndex,
+  navigateTo,
+}: {
+  game: GameState | null | undefined
+  selectedIndex: number | null
+  navigateTo: (target: string) => void
+}) {
   const { puzzle: loadedPuzzle } = Route.useLoaderData()
   const puzzle = loadedPuzzle!
-  const rounds =
-    useStore(gameStore, (state) => state.games[puzzle.id]?.rounds) ?? []
+  const rounds = game?.rounds ?? []
   const articles = puzzle.rounds
 
   return (
     <aside className="flex h-full min-h-0 flex-col overflow-hidden rounded-md bg-white shadow-md dark:bg-stone-800">
       <div className="flex shrink-0 items-center justify-between bg-orange-600 px-3 py-1 text-[clamp(14px,1.5vw,18px)] text-white">
         <span>WARENKORB</span>
-        <ExplanationDialog icon />
+        <div className="flex items-center gap-3">
+          {game?.completedAt && (
+            <button
+              type="button"
+              aria-current={selectedIndex === null ? 'page' : undefined}
+              onClick={() => navigateTo('ergebnis')}
+              className="cursor-pointer rounded-sm underline underline-offset-2 aria-[current=page]:font-bold aria-[current=page]:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Ergebnis →
+            </button>
+          )}
+          <ExplanationDialog icon />
+        </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-5 divide-x divide-stone-200 dark:divide-stone-700">
-        <BasketItem
-          number={1}
-          status={
-            rounds[0]?.completedAt
-              ? 'completed'
-              : rounds[0]
-                ? 'current'
-                : 'pending'
-          }
-          name={articles[0]?.short ?? undefined}
-          score={rounds[0]?.subtotal}
-        />
-        <BasketItem
-          number={2}
-          status={
-            rounds[1]?.completedAt
-              ? 'completed'
-              : rounds[1]
-                ? 'current'
-                : 'pending'
-          }
-          name={articles[1]?.short ?? undefined}
-          score={rounds[1]?.subtotal}
-        />
-        <BasketItem
-          number={3}
-          status={
-            rounds[2]?.completedAt
-              ? 'completed'
-              : rounds[2]
-                ? 'current'
-                : 'pending'
-          }
-          name={articles[2]?.short ?? undefined}
-          score={rounds[2]?.subtotal}
-        />
-        <BasketItem
-          number={4}
-          status={
-            rounds[3]?.completedAt
-              ? 'completed'
-              : rounds[3]
-                ? 'current'
-                : 'pending'
-          }
-          name={articles[3]?.short ?? undefined}
-          score={rounds[3]?.subtotal}
-        />
-        <BasketItem
-          number={5}
-          status={
-            rounds[4]?.completedAt
-              ? 'completed'
-              : rounds[4]
-                ? 'current'
-                : 'pending'
-          }
-          name={articles[4]?.short ?? undefined}
-          score={rounds[4]?.subtotal}
-        />
+        {articles.map((article, index) => {
+          const round = rounds[index]
+          return (
+            <BasketItem
+              key={index}
+              number={index + 1}
+              status={
+                round?.completedAt ? 'completed' : round ? 'current' : 'pending'
+              }
+              name={article.short}
+              score={round?.subtotal}
+              selected={selectedIndex === index}
+              onClick={
+                round ? () => navigateTo(`runde-${index + 1}`) : undefined
+              }
+            />
+          )
+        })}
       </div>
     </aside>
   )
