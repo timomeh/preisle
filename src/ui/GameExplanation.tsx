@@ -1,3 +1,11 @@
+import {
+  ArrowUpNarrowWide,
+  Barcode,
+  CheckDouble,
+  Coins,
+  Sparkle,
+} from 'pixelarticons/react'
+
 export function GameExplanation() {
   return (
     <>
@@ -11,7 +19,7 @@ export function GameExplanation() {
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
           >
-            ▣
+            <Barcode className="size-4" />
           </span>
           <span>Errate die Preise von 5 Artikeln.</span>
         </li>
@@ -20,7 +28,7 @@ export function GameExplanation() {
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
           >
-            ↵
+            <Coins className="size-4" />
           </span>
           <span>Du hast 6 Versuche pro Artikel, dann wird bezahlt.</span>
         </li>
@@ -29,7 +37,7 @@ export function GameExplanation() {
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
           >
-            ✓
+            <CheckDouble className="size-4" />
           </span>
           <span>
             Höchstens 3% und maximal 15c daneben? Dann wird sofort bezahlt.
@@ -40,18 +48,16 @@ export function GameExplanation() {
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
           >
-            ↑↓
+            <ArrowUpNarrowWide className="size-4" />
           </span>
-          <span>
-            Bis zu 20% und maximal 1€ daneben? Dann bist du nah dran.
-          </span>
+          <span>Bis zu 20% und maximal 1€ daneben? Dann bist du nah dran.</span>
         </li>
         <li className="flex items-center gap-3 px-3 py-2">
           <span
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-orange-200 text-xl font-bold leading-none text-orange-800 dark:bg-orange-900 dark:text-orange-200"
           >
-            ★
+            <Sparkle className="size-4" />
           </span>
           <span>
             Deine letzten Tipps zählen: Je weniger Abweichung, desto besser.
