@@ -32,7 +32,7 @@ export function MenuScreen() {
       <BlankTopBar hasBackButton />
       <div className="h-2 shrink-0" />
       <FillCard>
-        <div className="overflow-y-auto p-2 my-auto flex w-full flex-col items-center gap-2 text-center sm:gap-5">
+        <div className="overflow-y-auto p-2 my-auto flex w-full flex-col items-center gap-2 text-center">
           <div>
             <h1 className="text-[clamp(28px,4vw,40px)] font-bold text-orange-700 dark:text-orange-300">
               PREISLE
