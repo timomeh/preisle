@@ -7,6 +7,17 @@
     font-family: 'Geist Pixel', monospace;
     font-synthesis: none;
   }
+
+  :root {
+    view-transition-name: none;
+  }
+
+  :focus-visible {
+    outline-color: var(--color-amber-500);
+    outline-offset: 4px;
+    outline-width: 2px;
+    border-radius: 2px;
+  }
 }
 
 dialog:modal {
@@ -16,4 +27,185 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+@theme {
+  --animate-blink: blink 1.5s step-end infinite;
+
+  @keyframes blink {
+    0%, 100% {
+      opacity: 1;
+    }
+    66% {
+      opacity: 0;
+    }
+  }
+}
+
+/* Slide Left Transition */
+html:active-view-transition-type(slide-left) {
+  &::view-transition-old(round-image) {
+    animation: 600ms linear both slide-out-left;
+  }
+  &::view-transition-new(round-image) {
+    animation: 600ms linear both slide-in-left;
+  }
+
+  &::view-transition-old(round-image-label) {
+    animation: 600ms linear both slide-out-bottom;
+  }
+  &::view-transition-new(round-image-label) {
+    animation: 600ms linear both slide-in-bottom;
+  }
+
+  &::view-transition-old(round-store) {
+    animation: 600ms linear both slide-out-top;
+  }
+  &::view-transition-new(round-store) {
+    animation: 600ms linear both slide-in-top;
+  }
+
+  &::view-transition-old(round-discounted) {
+    animation: 600ms linear both banner-out-right;
+  }
+  &::view-transition-new(round-discounted) {
+    animation: 600ms linear both banner-in-right;
+  }
+}
+
+@keyframes slide-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Slide Right Transition */
+html:active-view-transition-type(slide-right) {
+  &::view-transition-old(round-image) {
+    animation: 600ms linear both slide-out-right;
+  }
+  &::view-transition-new(round-image) {
+    animation: 600ms linear both slide-in-right;
+  }
+
+  &::view-transition-old(round-image-label) {
+    animation: 600ms linear both slide-out-bottom;
+  }
+  &::view-transition-new(round-image-label) {
+    animation: 600ms linear both slide-in-bottom;
+  }
+
+  &::view-transition-old(round-store) {
+    animation: 600ms linear both slide-out-top;
+  }
+  &::view-transition-new(round-store) {
+    animation: 600ms linear both slide-in-top;
+  }
+
+  &::view-transition-old(round-discounted) {
+    animation: 600ms linear both banner-out-right;
+  }
+  &::view-transition-new(round-discounted) {
+    animation: 600ms linear both banner-in-right;
+  }
+}
+
+@keyframes slide-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes banner-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@keyframes banner-in-right {
+  from {
+    transform: translateX(200%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-out-top {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100px);
+  }
+}
+
+@keyframes slide-in-top {
+  from {
+    transform: translateY(-100px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-out-bottom {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100px);
+  }
+}
+
+@keyframes slide-in-bottom {
+  from {
+    transform: translateY(100px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+::view-transition-image-pair(round-image),
+::view-transition-image-pair(round-store),
+::view-transition-image-pair(round-image-label),
+::view-transition-image-pair(round-discounted) {
+  overflow: hidden;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition {
+  pointer-events: none;
 }

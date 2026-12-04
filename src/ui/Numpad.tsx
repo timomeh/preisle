@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { RaisedButton } from './RaisedButton'
+
+import { RaisedRegularButton, RaisedSecondaryButton } from './RaisedButton'
 
 export function Numpad({
   onDigit,
@@ -52,54 +53,40 @@ export function Numpad({
   }, [onDigit, onClear, onBack])
 
   return (
-    <div
-      className="grid h-full min-h-0 grid-cols-3 grid-rows-4 gap-1 text-[clamp(16px,4vh,38px)] sm:gap-2"
-      aria-label="Ziffernblock"
-    >
-      <RaisedButton color="regular" onClick={() => onDigit(7)}>
-        7
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(8)}>
-        8
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(9)}>
-        9
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(4)}>
-        4
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(5)}>
-        5
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(6)}>
-        6
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(1)}>
-        1
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(2)}>
-        2
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(3)}>
-        3
-      </RaisedButton>
-      <RaisedButton
-        color="secondary"
+    <>
+      {[7, 8, 9, 4, 5, 6, 1, 2, 3].map((digit) => (
+        <button
+          key={digit}
+          type="button"
+          className="h-full w-full cursor-pointer"
+          onClick={() => onDigit(digit)}
+        >
+          <RaisedRegularButton>{digit}</RaisedRegularButton>
+        </button>
+      ))}
+      <button
+        type="button"
+        className="h-full w-full cursor-pointer"
         onClick={() => onClear()}
         aria-label="Eingabe löschen"
       >
-        C
-      </RaisedButton>
-      <RaisedButton color="regular" onClick={() => onDigit(0)}>
-        0
-      </RaisedButton>
-      <RaisedButton
-        color="secondary"
+        <RaisedSecondaryButton>C</RaisedSecondaryButton>
+      </button>
+      <button
+        type="button"
+        className="h-full w-full cursor-pointer"
+        onClick={() => onDigit(0)}
+      >
+        <RaisedRegularButton>0</RaisedRegularButton>
+      </button>
+      <button
+        type="button"
+        className="h-full w-full cursor-pointer"
         onClick={() => onBack()}
         aria-label="Letzte Ziffer löschen"
       >
-        ⌫
-      </RaisedButton>
-    </div>
+        <RaisedSecondaryButton>⌫</RaisedSecondaryButton>
+      </button>
+    </>
   )
 }

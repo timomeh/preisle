@@ -10,33 +10,145 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GamesRouteRouteImport } from './routes/games/route'
+import { Route as MenuRouteImport } from './routes/menu'
+import { Route as RulesRouteImport } from './routes/rules'
+import { Route as GamesIndexRouteImport } from './routes/games/index'
+import { Route as GamesPuzzleIdRouteRouteImport } from './routes/games/$puzzleId/route'
+import { Route as GamesArchiveRouteImport } from './routes/games/archive'
+import { Route as GamesPuzzleIdIndexRouteImport } from './routes/games/$puzzleId/index'
+import { Route as GamesPuzzleIdResultRouteImport } from './routes/games/$puzzleId/result'
+import { Route as GamesPuzzleIdRoundsRoundIndexRouteImport } from './routes/games/$puzzleId/rounds/$roundIndex'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesRouteRoute = GamesRouteRouteImport.update({
+  id: '/games',
+  path: '/games',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MenuRoute = MenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RulesRoute = RulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesIndexRoute = GamesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GamesRouteRoute,
+} as any)
+const GamesPuzzleIdRouteRoute = GamesPuzzleIdRouteRouteImport.update({
+  id: '/$puzzleId',
+  path: '/$puzzleId',
+  getParentRoute: () => GamesRouteRoute,
+} as any)
+const GamesArchiveRoute = GamesArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
+  getParentRoute: () => GamesRouteRoute,
+} as any)
+const GamesPuzzleIdIndexRoute = GamesPuzzleIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GamesPuzzleIdRouteRoute,
+} as any)
+const GamesPuzzleIdResultRoute = GamesPuzzleIdResultRouteImport.update({
+  id: '/result',
+  path: '/result',
+  getParentRoute: () => GamesPuzzleIdRouteRoute,
+} as any)
+const GamesPuzzleIdRoundsRoundIndexRoute =
+  GamesPuzzleIdRoundsRoundIndexRouteImport.update({
+    id: '/rounds/$roundIndex',
+    path: '/rounds/$roundIndex',
+    getParentRoute: () => GamesPuzzleIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/games': typeof GamesRouteRouteWithChildren
+  '/menu': typeof MenuRoute
+  '/rules': typeof RulesRoute
+  '/games/$puzzleId': typeof GamesPuzzleIdRouteRouteWithChildren
+  '/games/archive': typeof GamesArchiveRoute
+  '/games/': typeof GamesIndexRoute
+  '/games/$puzzleId/result': typeof GamesPuzzleIdResultRoute
+  '/games/$puzzleId/': typeof GamesPuzzleIdIndexRoute
+  '/games/$puzzleId/rounds/$roundIndex': typeof GamesPuzzleIdRoundsRoundIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/menu': typeof MenuRoute
+  '/rules': typeof RulesRoute
+  '/games/archive': typeof GamesArchiveRoute
+  '/games': typeof GamesIndexRoute
+  '/games/$puzzleId/result': typeof GamesPuzzleIdResultRoute
+  '/games/$puzzleId': typeof GamesPuzzleIdIndexRoute
+  '/games/$puzzleId/rounds/$roundIndex': typeof GamesPuzzleIdRoundsRoundIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/games': typeof GamesRouteRouteWithChildren
+  '/menu': typeof MenuRoute
+  '/rules': typeof RulesRoute
+  '/games/$puzzleId': typeof GamesPuzzleIdRouteRouteWithChildren
+  '/games/archive': typeof GamesArchiveRoute
+  '/games/': typeof GamesIndexRoute
+  '/games/$puzzleId/result': typeof GamesPuzzleIdResultRoute
+  '/games/$puzzleId/': typeof GamesPuzzleIdIndexRoute
+  '/games/$puzzleId/rounds/$roundIndex': typeof GamesPuzzleIdRoundsRoundIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/games'
+    | '/menu'
+    | '/rules'
+    | '/games/$puzzleId'
+    | '/games/archive'
+    | '/games/'
+    | '/games/$puzzleId/result'
+    | '/games/$puzzleId/'
+    | '/games/$puzzleId/rounds/$roundIndex'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/menu'
+    | '/rules'
+    | '/games/archive'
+    | '/games'
+    | '/games/$puzzleId/result'
+    | '/games/$puzzleId'
+    | '/games/$puzzleId/rounds/$roundIndex'
+  id:
+    | '__root__'
+    | '/'
+    | '/games'
+    | '/menu'
+    | '/rules'
+    | '/games/$puzzleId'
+    | '/games/archive'
+    | '/games/'
+    | '/games/$puzzleId/result'
+    | '/games/$puzzleId/'
+    | '/games/$puzzleId/rounds/$roundIndex'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GamesRouteRoute: typeof GamesRouteRouteWithChildren
+  MenuRoute: typeof MenuRoute
+  RulesRoute: typeof RulesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +160,108 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games': {
+      id: '/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof GamesRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/menu': {
+      id: '/menu'
+      path: '/menu'
+      fullPath: '/menu'
+      preLoaderRoute: typeof MenuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rules': {
+      id: '/rules'
+      path: '/rules'
+      fullPath: '/rules'
+      preLoaderRoute: typeof RulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games/': {
+      id: '/games/'
+      path: '/'
+      fullPath: '/games/'
+      preLoaderRoute: typeof GamesIndexRouteImport
+      parentRoute: typeof GamesRouteRoute
+    }
+    '/games/$puzzleId': {
+      id: '/games/$puzzleId'
+      path: '/$puzzleId'
+      fullPath: '/games/$puzzleId'
+      preLoaderRoute: typeof GamesPuzzleIdRouteRouteImport
+      parentRoute: typeof GamesRouteRoute
+    }
+    '/games/archive': {
+      id: '/games/archive'
+      path: '/archive'
+      fullPath: '/games/archive'
+      preLoaderRoute: typeof GamesArchiveRouteImport
+      parentRoute: typeof GamesRouteRoute
+    }
+    '/games/$puzzleId/': {
+      id: '/games/$puzzleId/'
+      path: '/'
+      fullPath: '/games/$puzzleId/'
+      preLoaderRoute: typeof GamesPuzzleIdIndexRouteImport
+      parentRoute: typeof GamesPuzzleIdRouteRoute
+    }
+    '/games/$puzzleId/result': {
+      id: '/games/$puzzleId/result'
+      path: '/result'
+      fullPath: '/games/$puzzleId/result'
+      preLoaderRoute: typeof GamesPuzzleIdResultRouteImport
+      parentRoute: typeof GamesPuzzleIdRouteRoute
+    }
+    '/games/$puzzleId/rounds/$roundIndex': {
+      id: '/games/$puzzleId/rounds/$roundIndex'
+      path: '/rounds/$roundIndex'
+      fullPath: '/games/$puzzleId/rounds/$roundIndex'
+      preLoaderRoute: typeof GamesPuzzleIdRoundsRoundIndexRouteImport
+      parentRoute: typeof GamesPuzzleIdRouteRoute
+    }
   }
 }
 
+interface GamesPuzzleIdRouteRouteChildren {
+  GamesPuzzleIdResultRoute: typeof GamesPuzzleIdResultRoute
+  GamesPuzzleIdIndexRoute: typeof GamesPuzzleIdIndexRoute
+  GamesPuzzleIdRoundsRoundIndexRoute: typeof GamesPuzzleIdRoundsRoundIndexRoute
+}
+
+const GamesPuzzleIdRouteRouteChildren: GamesPuzzleIdRouteRouteChildren = {
+  GamesPuzzleIdResultRoute: GamesPuzzleIdResultRoute,
+  GamesPuzzleIdIndexRoute: GamesPuzzleIdIndexRoute,
+  GamesPuzzleIdRoundsRoundIndexRoute: GamesPuzzleIdRoundsRoundIndexRoute,
+}
+
+const GamesPuzzleIdRouteRouteWithChildren =
+  GamesPuzzleIdRouteRoute._addFileChildren(GamesPuzzleIdRouteRouteChildren)
+
+interface GamesRouteRouteChildren {
+  GamesPuzzleIdRouteRoute: typeof GamesPuzzleIdRouteRouteWithChildren
+  GamesArchiveRoute: typeof GamesArchiveRoute
+  GamesIndexRoute: typeof GamesIndexRoute
+}
+
+const GamesRouteRouteChildren: GamesRouteRouteChildren = {
+  GamesPuzzleIdRouteRoute: GamesPuzzleIdRouteRouteWithChildren,
+  GamesArchiveRoute: GamesArchiveRoute,
+  GamesIndexRoute: GamesIndexRoute,
+}
+
+const GamesRouteRouteWithChildren = GamesRouteRoute._addFileChildren(
+  GamesRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GamesRouteRoute: GamesRouteRouteWithChildren,
+  MenuRoute: MenuRoute,
+  RulesRoute: RulesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

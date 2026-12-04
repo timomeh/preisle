@@ -2,9 +2,9 @@ import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { createStore } from 'zustand/vanilla'
 
-import type { Evaluation } from './score'
-
+import { track } from './analytics'
 import { invariant } from './invariant'
+import { evaluateGuess, type Evaluation } from './score'
 
 type PuzzleId = number
 
@@ -13,7 +13,7 @@ type Guess = {
   evaluation: Evaluation
 }
 
-type Round = {
+export type Round = {
   index: number
   startedAt: number | null
   completedAt: number | null
@@ -30,15 +30,19 @@ export type Game = {
 }
 
 type GameStoreState = {
-  currentGameId: PuzzleId | null
+  currentGameId: number | null
   games: { [puzzleId: PuzzleId]: Game }
 }
 
 type GameStoreStateActions = {
   startGame: (puzzleId: PuzzleId) => void
-  endGame: () => void
-  addGuess: (price: number, actual: number, evaluation: Evaluation) => void
-  nextRound: () => void
+  endGame: (puzzleId: PuzzleId) => void
+  addGuess: (
+    puzzleId: PuzzleId,
+    roundIndex: number,
+    guess: { guessed: number; actual: number },
+  ) => Evaluation | null
+  nextRound: (puzzleId: PuzzleId, nextRoundIndex: number) => void
 }
 
 type GameStore = GameStoreState & GameStoreStateActions
@@ -46,17 +50,20 @@ type GameStore = GameStoreState & GameStoreStateActions
 export const gameStore = createStore<GameStore>()(
   persist(
     immer((set) => ({
-      priceInput: null,
       currentGameId: null,
       games: {},
 
       startGame: (puzzleId) => {
         set((state) => {
-          invariant(!state.games[puzzleId], 'start game: game already exists')
+          if (!state.games[puzzleId]) {
+            state.currentGameId = puzzleId
 
-          state.currentGameId = puzzleId
+            track('game_started', {
+              puzzle_id: String(puzzleId),
+            })
+          }
 
-          state.games[puzzleId] = {
+          state.games[puzzleId] ||= {
             puzzleId: puzzleId,
             startedAt: Date.now(),
             completedAt: null,
@@ -74,83 +81,97 @@ export const gameStore = createStore<GameStore>()(
         })
       },
 
-      endGame: () => {
+      endGame: (puzzleId) => {
         set((state) => {
-          invariant(state.currentGameId, 'end game: no current game id')
+          const game = state.games[puzzleId]
+          invariant(game, 'game does not exist')
 
-          const currentGame = state.games[state.currentGameId]
-          invariant(currentGame, 'end game: game nonexistent')
-          invariant(
-            currentGame.rounds.length === 5 &&
-              currentGame.rounds.at(-1)?.completedAt,
-            'end game: game not finished',
-          )
+          const rounds = game.rounds
+          invariant(rounds.length === 5, 'too few rounds')
+          invariant(rounds.at(-1)?.completedAt, 'last round incomplete')
 
-          currentGame.total = currentGame.rounds.reduce(
-            (total, round) => total + round.subtotal,
-            0,
-          )
-          currentGame.completedAt = Date.now()
-          state.currentGameId = null
+          if (!game.completedAt) {
+            game.total = game.rounds.reduce(
+              (total, round) => total + round.subtotal,
+              0,
+            )
+
+            game.completedAt = Date.now()
+            state.currentGameId = null
+
+            track('game_completed', {
+              puzzle_id: puzzleId,
+              total_difference_cents: game.total,
+            })
+          }
         })
       },
 
-      addGuess: (price, actual, evaluation) => {
+      addGuess: (puzzleId, roundIndex, { guessed, actual }) => {
+        let evaluation: Evaluation | null = null
+
         set((state) => {
-          invariant(state.currentGameId, 'add guess: no current game id')
+          const game = state.games[puzzleId]
+          invariant(game, 'game does not exist')
 
-          const currentGame = state.games[state.currentGameId]
-          invariant(currentGame, 'add guess: game nonexistent')
+          const round = game.rounds[roundIndex]
+          invariant(round, 'round does not exist')
+          invariant(round.completedAt === null, 'round is completed')
+          invariant(round.guesses.length < 6, 'guesses exhausted')
 
-          const currentRound = currentGame.rounds.at(-1)
-          invariant(currentRound, 'add guess: no current round (?)')
-          invariant(
-            !currentRound.completedAt && currentRound.guesses.length < 6,
-            'add guess: too many guesses',
-          )
+          evaluation = evaluateGuess(guessed, actual)
 
-          currentRound.guesses.push({
-            price,
+          round.guesses.push({
+            price: guessed,
             evaluation,
           })
-          currentRound.subtotal = Math.abs(price - actual)
+          round.subtotal = Math.abs(guessed - actual)
 
           // round is over
           if (
             evaluation.band === 'exact' ||
             evaluation.band === 'win' ||
-            currentRound.guesses.length >= 6
+            round.guesses.length >= 6
           ) {
-            currentRound.completedAt = Date.now()
+            round.completedAt = Date.now()
+
+            track('round_completed', {
+              puzzle_id: puzzleId,
+              round: roundIndex + 1,
+              attempts: round.guesses.length,
+              outcome: evaluation.band,
+            })
           }
+
+          state.currentGameId = puzzleId
         })
+
+        return evaluation
       },
 
-      nextRound: () => {
+      nextRound: (puzzleId: PuzzleId, nextRoundIndex: number) => {
         set((state) => {
-          invariant(state.currentGameId, 'next round: no current game id')
+          const game = state.games[puzzleId]
+          invariant(game, 'game does not exist')
 
-          const currentGame = state.games[state.currentGameId]
-          invariant(currentGame, 'next round: game nonexistent')
+          invariant(nextRoundIndex < 5, 'next round index out of bounds')
 
-          const lastRound = currentGame.rounds.at(-1)
-          invariant(lastRound, 'next round: no last round')
-          invariant(
-            lastRound.completedAt,
-            'next round: last round not completed',
-          )
-          invariant(
-            currentGame.rounds.length < 5,
-            'next round: too many rounds',
-          )
+          const previousRound = game.rounds[nextRoundIndex - 1]
+          invariant(previousRound, 'previous round does not exist')
+          invariant(previousRound.completedAt, 'previous round not completed')
 
-          currentGame.rounds.push({
-            index: lastRound.index + 1,
+          // store in-progress game
+          if (!game.rounds[nextRoundIndex]) {
+            state.currentGameId = puzzleId
+          }
+
+          game.rounds[nextRoundIndex] ||= {
+            index: nextRoundIndex,
             subtotal: 0,
             startedAt: Date.now(),
             completedAt: null,
             guesses: [],
-          })
+          }
         })
       },
     })),
@@ -161,6 +182,14 @@ export const gameStore = createStore<GameStore>()(
         currentGameId: state.currentGameId,
         games: state.games,
       }),
+      migrate: (persisted: any, _version) => {
+        // if (version === 1) {
+        //   persisted.lastPlayedPuzzleId = persisted.currentGameId
+        //   delete persisted.currentGameId
+        // }
+
+        return persisted
+      },
     },
   ),
 )

@@ -7,21 +7,23 @@ export type ImageCredit = {
   changes: string | null
 }
 
-type Puzzle = {
+export type PuzzleRound = {
+  short: string
+  name: string
+  store: string
+  location: string
+  image: string
+  imageLabel?: string | null
+  imageSource?: 'genai' | null
+  checkedAt: number
+  discounted: boolean
+  price: number
+  imageCredit?: ImageCredit | null
+}
+
+export type Puzzle = {
   id: number
-  rounds: {
-    short: string
-    name: string
-    store: string
-    location: string
-    image: string
-    imageLabel?: string | null
-    imageSource?: 'genai' | null
-    checkedAt: number
-    discounted: boolean
-    price: number
-    imageCredit?: ImageCredit | null
-  }[]
+  rounds: PuzzleRound[]
 }
 
 const api = 'https://preisle-api.timo.wtf'

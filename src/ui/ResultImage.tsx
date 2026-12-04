@@ -1,10 +1,10 @@
+import { Close, Download, Share, ZoomIn } from 'pixelarticons/react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Game } from '#/lib/store'
 
 import { track } from '#/lib/analytics'
 import { formatEuros } from '#/lib/format'
-import { RaisedButton } from '#/ui/RaisedButton'
 
 const titles = [
   [
@@ -309,11 +309,79 @@ function drawReceipt(canvas: HTMLCanvasElement, game: Game) {
   }
 }
 
-export function ShareDialog({ game }: { game: Game }) {
+function transitionZoom(
+  dialog: HTMLDialogElement,
+  preview: HTMLImageElement | null,
+  enlarged: HTMLImageElement | null,
+  open: boolean,
+) {
+  const update = () => {
+    if (preview)
+      preview.style.viewTransitionName = open ? 'none' : 'result-image'
+    if (enlarged)
+      enlarged.style.viewTransitionName = open ? 'result-image' : 'none'
+    if (open && !dialog.open) dialog.showModal()
+    if (!open && dialog.open) dialog.close()
+  }
+
+  if (
+    document.startViewTransition &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    document.startViewTransition(update)
+  } else {
+    update()
+  }
+}
+
+export function ResultImage({ game }: { game: Game }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const preview = useRef<HTMLImageElement>(null)
+  const enlarged = useRef<HTMLImageElement>(null)
+  const openedFromHere = useRef(false)
   const [image, setImage] = useState<{ url: string; file: File } | null>(null)
   const [message, setMessage] = useState('')
-  const { date, text } = resultDetails(game)
+  const [copied, setCopied] = useState(false)
+  const { date, title, text } = resultDetails(game)
+
+  useEffect(() => {
+    function syncDialog() {
+      const element = dialog.current
+      if (!element) return
+      const shouldOpen = window.location.hash === '#ergebnis' && !!image
+      if (shouldOpen === element.open) return
+      transitionZoom(element, preview.current, enlarged.current, shouldOpen)
+    }
+    syncDialog()
+    window.addEventListener('hashchange', syncDialog)
+    return () => window.removeEventListener('hashchange', syncDialog)
+  }, [image])
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  function closeZoom() {
+    if (openedFromHere.current) {
+      window.history.back()
+    } else {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${window.location.pathname}${window.location.search}`,
+      )
+      if (dialog.current) {
+        transitionZoom(dialog.current, preview.current, enlarged.current, false)
+      }
+    }
+  }
+
+  function openZoom() {
+    openedFromHere.current = true
+    window.location.hash = 'ergebnis'
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -377,7 +445,8 @@ export function ShareDialog({ game }: { game: Game }) {
     try {
       await navigator.clipboard.writeText(text)
       track('result_shared', { method: 'clipboard' })
-      setMessage('Ergebnis kopiert!')
+      setMessage('')
+      setCopied(true)
     } catch {
       setMessage(
         'Kopieren nicht möglich. Bitte prüfe die Berechtigungen deines Browsers.',
@@ -386,82 +455,120 @@ export function ShareDialog({ game }: { game: Game }) {
   }
 
   return (
-    <>
-      <div className="h-16 w-full shrink-0 text-[clamp(16px,2vw,22px)]">
-        <RaisedButton
-          color="secondary"
-          onClick={() => {
-            setMessage('')
-            dialog.current?.showModal()
-          }}
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+      {image ? (
+        <button
+          type="button"
+          aria-label="Ergebnis vergrößern"
+          onClick={openZoom}
+          className="min-h-0 max-h-full max-w-full flex-1 cursor-zoom-in"
         >
-          ERGEBNIS TEILEN
-        </RaisedButton>
+          <img
+            ref={preview}
+            src={image.url}
+            alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
+            className="h-full max-h-full max-w-full rounded-sm object-contain"
+            style={{ viewTransitionName: 'result-image' }}
+          />
+        </button>
+      ) : (
+        <p className="flex-1 content-center text-center">
+          {message ? 'Bild nicht verfügbar.' : 'Bild wird erstellt …'}
+        </p>
+      )}
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          aria-label="Bild vergrößern"
+          title="Bild vergrößern"
+          disabled={!image}
+          onClick={openZoom}
+          className="flex h-9 w-9 items-center justify-center rounded-sm bg-stone-200 text-stone-800 disabled:opacity-50 dark:bg-stone-700 dark:text-stone-100"
+        >
+          <ZoomIn aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Bild teilen"
+          title="Bild teilen"
+          disabled={!image}
+          onClick={() => void shareImage()}
+          className="flex h-9 w-9 items-center justify-center rounded-sm bg-stone-200 text-stone-800 disabled:opacity-50 dark:bg-stone-700 dark:text-stone-100"
+        >
+          <Share aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Bild herunterladen"
+          title="Bild herunterladen"
+          disabled={!image}
+          onClick={() => {
+            if (!image) return
+            const link = document.createElement('a')
+            link.href = image.url
+            link.download = image.file.name
+            link.click()
+            track('result_shared', { method: 'download' })
+          }}
+          className="flex h-9 w-9 items-center justify-center rounded-sm bg-stone-200 text-stone-800 disabled:opacity-50 dark:bg-stone-700 dark:text-stone-100"
+        >
+          <Download aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyText()}
+          className="h-9 rounded-sm bg-stone-200 px-3 text-sm text-stone-800 dark:bg-stone-700 dark:text-stone-100"
+        >
+          <span aria-live="polite">{copied ? 'Kopiert!' : 'Text teilen'}</span>
+        </button>
       </div>
+      <output aria-live="polite" className="shrink-0 text-center text-sm">
+        {message}
+      </output>
       <dialog
         ref={dialog}
-        aria-labelledby="share-title"
-        className="m-auto max-h-[95dvh] w-[min(94vw,440px)] overflow-y-auto rounded-md bg-stone-100 p-4 text-stone-800 shadow-xl backdrop:bg-black/70 dark:bg-stone-800 dark:text-stone-100"
+        aria-label="Ergebnis vergrößert"
+        onCancel={(event) => {
+          event.preventDefault()
+          closeZoom()
+        }}
+        className="m-auto h-dvh w-screen max-h-none max-w-none bg-transparent p-0 text-white backdrop:bg-black/80 open:flex open:items-center open:justify-center"
       >
-        <div className="flex items-center justify-between gap-3">
-          <h1
-            id="share-title"
-            className="text-xl text-orange-700 dark:text-orange-300"
-          >
-            ERGEBNIS TEILEN
-          </h1>
-          <form method="dialog">
+        <button
+          type="button"
+          aria-label="Vergrößerung schließen"
+          tabIndex={-1}
+          onClick={closeZoom}
+          className="absolute inset-0 h-full w-full cursor-default"
+        />
+        <div className="relative">
+          <div className="flex justify-end">
             <button
+              type="button"
               aria-label="Schließen"
-              className="min-h-11 min-w-11 cursor-pointer text-2xl focus-visible:outline-2 focus-visible:outline-orange-500"
+              onClick={closeZoom}
+              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-orange-500"
             >
-              ×
+              <Close aria-hidden="true" className="h-6 w-6" />
             </button>
-          </form>
-        </div>
-        {image ? (
-          <img
-            src={image.url}
-            alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${resultDetails(game).title}.`}
-            className="mx-auto my-3 max-h-[40dvh] max-w-full rounded-sm object-contain"
-          />
-        ) : (
-          <p className="my-6 text-center">Bild wird erstellt …</p>
-        )}
-        <div className="flex flex-col gap-2">
-          <div className="h-12">
-            <RaisedButton
-              color="highlight"
-              disabled={!image}
-              onClick={() => void shareImage()}
+          </div>
+          {image ? (
+            <button
+              type="button"
+              aria-label="Vergrößerung schließen"
+              onClick={closeZoom}
+              className="block cursor-zoom-out"
             >
-              BILD TEILEN
-            </RaisedButton>
-          </div>
-          <div className="h-12">
-            <RaisedButton
-              color="secondary"
-              disabled={!image}
-              onClick={() => {
-                if (!image) return
-                const link = document.createElement('a')
-                link.href = image.url
-                link.download = image.file.name
-                link.click()
-                track('result_shared', { method: 'download' })
-              }}
-            >
-              BILD SPEICHERN
-            </RaisedButton>
-          </div>
-          <div className="h-12">
-            <RaisedButton color="regular" onClick={() => void copyText()}>
-              TEXT KOPIEREN
-            </RaisedButton>
-          </div>
+              <img
+                ref={enlarged}
+                src={image.url}
+                alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
+                className="mx-auto max-h-[calc(100dvh-3rem)] max-w-[96vw] object-contain"
+              />
+            </button>
+          ) : null}
         </div>
-        <output className="mt-2 block text-sm">{message}</output>
       </dialog>
-    </>
+    </div>
   )
 }

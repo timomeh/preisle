@@ -17,7 +17,7 @@ export function Guess({
   const hint = evaluation ? hints[evaluation.band][evaluation.direction] : ''
 
   return (
-    <div className="flex min-h-0 min-w-0 items-center gap-2 px-1 py-1 leading-tight sm:px-2">
+    <div className="flex min-h-0 min-w-0 items-center gap-2 px-1 py-1 leading-tight">
       <span className="sr-only">Versuch {num}: </span>
       <span className="whitespace-nowrap text-[clamp(13px,1.4vw,17px)]">
         {guessed ? formatEuros(guessed) : '–'}
