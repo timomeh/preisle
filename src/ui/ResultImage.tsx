@@ -380,6 +380,7 @@ export function ResultImage({ game }: { game: Game }) {
 
   function openZoom() {
     openedFromHere.current = true
+    track('result_shared', { method: 'zoom' })
     window.location.hash = 'ergebnis'
   }
 
