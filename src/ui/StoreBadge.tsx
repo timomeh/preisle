@@ -46,6 +46,11 @@ export function StoreBadge({ store }: { store: string }) {
   if (store === 'flaschenpost') {
     return <span className={`${badge} bg-[#82BE3D] text-white`}>{store}</span>
   }
+  if (store === 'Globus') {
+    return (
+      <span className={`${badge} bg-[#FFA400] text-[#01622C]`}>GLOBUS</span>
+    )
+  }
   if (store === 'LIDL') {
     return (
       <span className={`${badge} bg-yellow-300 text-blue-800`}>
