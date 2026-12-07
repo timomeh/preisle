@@ -12,8 +12,8 @@ import {
 } from '#/screens/ErrorScreen'
 import { GameTopBar } from '#/screens/GameTopBar'
 import { FillCard } from '#/ui/FillCard'
+import { GameResult } from '#/ui/GameResult'
 import { RaisedHighlightedButton, RaisedRegularButton } from '#/ui/RaisedButton'
-import { ResultImage } from '#/ui/ResultImage'
 import { UpcomingPuzzleButton } from '#/ui/UpcomingPuzzleButton'
 
 export const Route = createFileRoute('/games/$puzzleId/result')({
@@ -58,7 +58,7 @@ function RouteComponent() {
       )}
       <FillCard>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-2">
-          <ResultImage game={game} />
+          <GameResult game={game} />
           <div className="mt-auto flex w-full shrink-0 flex-col gap-2">
             {puzzle.id !== latestPuzzleId && !didPlayLatestPuzzle && (
               <Link
