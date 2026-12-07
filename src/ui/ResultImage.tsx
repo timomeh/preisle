@@ -1,10 +1,13 @@
-import { Close, Download, Share, ZoomIn } from 'pixelarticons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useRouter } from '@tanstack/react-router'
+import { Download, Share, ZoomIn } from 'pixelarticons/react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type { Game } from '#/lib/store'
 
 import { track } from '#/lib/analytics'
 import { formatEuros } from '#/lib/format'
+
+import { Dialog } from './Dialog'
 
 const titles = [
   [
@@ -309,53 +312,12 @@ function drawReceipt(canvas: HTMLCanvasElement, game: Game) {
   }
 }
 
-function transitionZoom(
-  dialog: HTMLDialogElement,
-  preview: HTMLImageElement | null,
-  enlarged: HTMLImageElement | null,
-  open: boolean,
-) {
-  const update = () => {
-    if (preview)
-      preview.style.viewTransitionName = open ? 'none' : 'result-image'
-    if (enlarged)
-      enlarged.style.viewTransitionName = open ? 'result-image' : 'none'
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }
-
-  if (
-    document.startViewTransition &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    document.startViewTransition(update)
-  } else {
-    update()
-  }
-}
-
 export function ResultImage({ game }: { game: Game }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const preview = useRef<HTMLImageElement>(null)
-  const enlarged = useRef<HTMLImageElement>(null)
-  const openedFromHere = useRef(false)
+  const router = useRouter()
   const [image, setImage] = useState<{ url: string; file: File } | null>(null)
   const [message, setMessage] = useState('')
   const [copied, setCopied] = useState(false)
   const { date, title, text } = resultDetails(game)
-
-  useEffect(() => {
-    function syncDialog() {
-      const element = dialog.current
-      if (!element) return
-      const shouldOpen = window.location.hash === '#ergebnis' && !!image
-      if (shouldOpen === element.open) return
-      transitionZoom(element, preview.current, enlarged.current, shouldOpen)
-    }
-    syncDialog()
-    window.addEventListener('hashchange', syncDialog)
-    return () => window.removeEventListener('hashchange', syncDialog)
-  }, [image])
 
   useEffect(() => {
     if (!copied) return
@@ -363,25 +325,13 @@ export function ResultImage({ game }: { game: Game }) {
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  function closeZoom() {
-    if (openedFromHere.current) {
-      window.history.back()
-    } else {
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${window.location.pathname}${window.location.search}`,
-      )
-      if (dialog.current) {
-        transitionZoom(dialog.current, preview.current, enlarged.current, false)
-      }
-    }
-  }
-
   function openZoom() {
-    openedFromHere.current = true
-    track('result_shared', { method: 'zoom' })
-    window.location.hash = 'ergebnis'
+    router.navigate({
+      hash: 'ergebnis',
+      search: true,
+      replace: false,
+      resetScroll: false,
+    })
   }
 
   useEffect(() => {
@@ -455,6 +405,10 @@ export function ResultImage({ game }: { game: Game }) {
     }
   }
 
+  const handleZoomOpened = useCallback(() => {
+    track('result_shared', { method: 'image' })
+  }, [])
+
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
       {image ? (
@@ -465,11 +419,10 @@ export function ResultImage({ game }: { game: Game }) {
           className="min-h-0 max-h-full max-w-full flex-1 cursor-zoom-in"
         >
           <img
-            ref={preview}
             src={image.url}
+            data-dialog-vt="ergebnis"
             alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
             className="h-full max-h-full max-w-full rounded-sm object-contain"
-            style={{ viewTransitionName: 'result-image' }}
           />
         </button>
       ) : (
@@ -526,50 +479,30 @@ export function ResultImage({ game }: { game: Game }) {
       <output aria-live="polite" className="shrink-0 text-center text-sm">
         {message}
       </output>
-      <dialog
-        ref={dialog}
-        aria-label="Ergebnis vergrößert"
-        onCancel={(event) => {
-          event.preventDefault()
-          closeZoom()
-        }}
-        className="m-auto h-dvh w-screen max-h-none max-w-none bg-transparent p-0 text-white backdrop:bg-black/80 open:flex open:items-center open:justify-center"
-      >
-        <button
-          type="button"
-          aria-label="Vergrößerung schließen"
-          tabIndex={-1}
-          onClick={closeZoom}
-          className="absolute inset-0 h-full w-full cursor-default"
-        />
-        <div className="relative">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              aria-label="Schließen"
-              onClick={closeZoom}
-              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-orange-500"
-            >
-              <Close aria-hidden="true" className="h-6 w-6" />
-            </button>
-          </div>
-          {image ? (
-            <button
-              type="button"
-              aria-label="Vergrößerung schließen"
-              onClick={closeZoom}
-              className="block cursor-zoom-out"
-            >
-              <img
-                ref={enlarged}
-                src={image.url}
-                alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
-                className="mx-auto max-h-[calc(100dvh-3rem)] max-w-[96vw] object-contain"
-              />
-            </button>
-          ) : null}
-        </div>
-      </dialog>
+      <Dialog slug="ergebnis" onOpened={handleZoomOpened} hasCloseX>
+        {({ close, id }) => (
+          <>
+            <h3 id={id} className="sr-only">
+              Ergebnis
+            </h3>
+            {image ? (
+              <button
+                type="button"
+                aria-label="Vergrößerung schließen"
+                onClick={() => close()}
+                className="block cursor-zoom-out"
+              >
+                <img
+                  data-dialog-vt
+                  src={image.url}
+                  alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
+                  className="mx-auto max-h-[calc(100dvh-3rem)] max-w-[96vw] object-contain"
+                />
+              </button>
+            ) : null}
+          </>
+        )}
+      </Dialog>
     </div>
   )
 }

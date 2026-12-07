@@ -10,9 +10,9 @@ import {
   ErrorScreen,
   UnexpectedErrorScreen,
 } from '#/screens/ErrorScreen'
+import { ScreenCenter } from '#/ui/ScreenCenter'
 
 import '../styles.css'
-import { ScreenCenter } from '#/ui/ScreenCenter'
 
 export const Route = createRootRoute({
   component: RootComponent,
