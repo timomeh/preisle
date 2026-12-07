@@ -106,7 +106,7 @@ export function GameResult({ game }: { game: Game }) {
             src={image.url}
             data-dialog-vt="ergebnis"
             alt={`Preisle ${date}: ${formatEuros(game.total)} Abweichung. ${title}.`}
-            className="h-full max-h-full max-w-full rounded-sm object-contain"
+            className="h-full max-h-full max-w-full rounded-sm object-contain m-auto"
           />
         </button>
       ) : (
