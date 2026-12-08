@@ -6,6 +6,7 @@ export function resultDetails(game: Game) {
   const date = new Date(game.puzzleId).toLocaleDateString('de-DE', {
     timeZone: 'Europe/Berlin',
   })
+
   const guesses = game.rounds
     .map((round) =>
       round.guesses
@@ -20,50 +21,68 @@ export function resultDetails(game: Game) {
         .join(''),
     )
     .join('\n')
-  const group =
+
+  const groupTitles =
     game.total === 0 ? titles[0] : game.total <= 100 ? titles[1] : titles[2]
-  // The persisted start time makes the choice stable for this particular game.
-  let hash = 2166136261
-  for (const char of `${game.puzzleId}:${game.startedAt}`) {
-    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
-  }
-  const title = group[(hash >>> 0) % group.length]
+
+  const hash = prandomHash(`${game.puzzleId}:${game.startedAt}`)
+
+  const title = groupTitles[(hash >>> 0) % groupTitles.length]
   const text = `Preisle ${date}\nMeine Abweichung: ${formatEuros(game.total)}\n\n${guesses}\n\nKassier mit auf\npreisle.timo.wtf`
+
   return { date, title, text }
 }
 
-// TODO: slop
+function prandomHash(seed: string) {
+  let hash = 2166136261
+  for (const char of seed) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  }
+
+  return hash
+}
+
 export function drawReceipt(canvas: HTMLCanvasElement, game: Game) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
+
   const { date, title } = resultDetails(game)
   canvas.width = 1080
   canvas.height = 1920
+
+  // background
   ctx.fillStyle = '#1c1917'
   ctx.fillRect(0, 0, 1080, 1920)
+
+  // pattern
   ctx.fillStyle = '#44403c'
   for (let y = 12; y < 1920; y += 24) {
     for (let x = 12; x < 1080; x += 24) {
       ctx.fillRect(x, y, 3, 3)
     }
   }
+
+  // card
   ctx.fillStyle = '#292524'
   ctx.fillRect(88, 210, 904, 1500)
   ctx.strokeStyle = '#57534e'
   ctx.lineWidth = 4
   ctx.strokeRect(90, 212, 900, 1496)
+
   ctx.textAlign = 'center'
+
   const text = (
     value: string,
     y: number,
-    size: number,
+    fontSize: number,
     color: string,
     maxWidth = 760,
   ) => {
     ctx.fillStyle = color
-    ctx.font = `${size}px "Geist Pixel", monospace`
+    ctx.font = `${fontSize}px "Geist Pixel", monospace`
     ctx.fillText(value, 540, y, maxWidth)
   }
+
   const line = (y: number) => {
     ctx.strokeStyle = '#78716c'
     ctx.lineWidth = 3
@@ -74,15 +93,22 @@ export function drawReceipt(canvas: HTMLCanvasElement, game: Game) {
     ctx.stroke()
     ctx.setLineDash([])
   }
+
   text('PREISLE', 360, 116, '#fdba74')
   text('KASSENBON', 445, 38, '#a8a29e')
   text(date, 515, 38, '#e7e5e4')
+
   line(570)
+
   text('ABWEICHUNG', 635, 32, '#a8a29e')
   text(formatEuros(game.total), 725, 88, '#fafaf9')
+
   text('AUSZEICHNUNG', 795, 32, '#a8a29e')
   text(title.toUpperCase(), 860, 48, '#bef264')
+
   line(910)
+
+  // rounds
   const colors = {
     exact: '#bef264',
     win: '#84cc16',
@@ -121,10 +147,13 @@ export function drawReceipt(canvas: HTMLCanvasElement, game: Game) {
       ctx.restore()
     })
   })
+
+  // footer
   line(1440)
   text('KANNST DU NÄHER AN 0 € KOMMEN?', 1510, 32, '#e7e5e4')
   text('preisle.timo.wtf', 1570, 39, '#fdba74')
-  // Decorative barcode; it contains no puzzle data.
+
+  // barcode (only decorative)
   ctx.fillStyle = '#a8a29e'
   for (let x = 300; x < 780; x += 12) {
     ctx.fillRect(x, 1630, (x * 7) % 17 < 8 ? 4 : 8, 30)
