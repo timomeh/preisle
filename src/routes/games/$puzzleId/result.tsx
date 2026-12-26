@@ -12,9 +12,13 @@ import {
 } from '#/screens/ErrorScreen'
 import { GameTopBar } from '#/screens/GameTopBar'
 import { FillCard } from '#/ui/FillCard'
+import { FireworksBackground } from '#/ui/FireworksBackground'
 import { GameResult } from '#/ui/GameResult'
 import { RaisedHighlightedButton, RaisedRegularButton } from '#/ui/RaisedButton'
 import { UpcomingPuzzleButton } from '#/ui/UpcomingPuzzleButton'
+
+// New Year's Eve and New Year's Day puzzles.
+const fireworksPuzzleIds = [1798671600000, 1798758000000]
 
 export const Route = createFileRoute('/games/$puzzleId/result')({
   component: RouteComponent,
@@ -52,6 +56,18 @@ function RouteComponent() {
         hasTransition={false}
       />
       <div className="h-2 shrink-0" />
+      {fireworksPuzzleIds.includes(puzzle.id) && (
+        <FireworksBackground
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-50"
+          population={0.55}
+          fireworkSpeed={{ min: 4.5, max: 5.5 }}
+          fireworkSize={{ min: 1, max: 2.5 }}
+          particleSpeed={{ min: 1.2, max: 3.8 }}
+          particleSize={{ min: 0.6, max: 2 }}
+          color={['#f7c95c', '#f4a8c8', '#8fc9fa', '#a4dec0', '#c4b0f4']}
+        />
+      )}
       {game.total === 0 && <Confetti mode="fall" />}
       {game.total > 0 && game.total < 100 && (
         <Confetti mode="boom" className="z-999" />
