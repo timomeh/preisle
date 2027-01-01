@@ -1,6 +1,7 @@
 import type { Game } from './store'
 
 import { formatEuros } from './format'
+import { evaluateTotal } from './score'
 
 export function resultDetails(game: Game) {
   const date = new Date(game.puzzleId).toLocaleDateString('de-DE', {
@@ -22,8 +23,7 @@ export function resultDetails(game: Game) {
     )
     .join('\n')
 
-  const groupTitles =
-    game.total === 0 ? titles[0] : game.total <= 100 ? titles[1] : titles[2]
+  const groupTitles = titles[evaluateTotal(game.total)]
 
   const hash = prandomHash(`${game.puzzleId}:${game.startedAt}`)
 
@@ -184,9 +184,8 @@ export async function generateImage(game: Game) {
   }
 }
 
-const titles = [
-  // 0€ - perfect
-  [
+const titles = {
+  perfect: [
     'Ein Quantum Cent',
     'Der Preis ist heiß',
     'Der Bon der Ringe',
@@ -237,8 +236,7 @@ const titles = [
     'Preise wie aus dem Ärmel geschüttelt',
   ],
 
-  // 0-1€
-  [
+  within: [
     'Better Call Bon',
     'Kassen Bon Jovi',
     'Preis, Preis, Baby',
@@ -293,8 +291,7 @@ const titles = [
     'Ein gutes Näschen für Angebote',
   ],
 
-  // over 1€
-  [
+  outside: [
     'Schätz mich, wenn du kannst',
     'Denn sie wissen nicht, was es kostet',
     'Kasse ohne Plan',
@@ -362,4 +359,4 @@ const titles = [
     'Mit Bauchgefühl an die Kasse',
     'Beim Kleingeld hört der Spaß nicht auf',
   ],
-]
+}

@@ -4,12 +4,14 @@ import {
   useCanGoBack,
   useRouter,
 } from '@tanstack/react-router'
-import { Check, Clock } from 'pixelarticons/react'
+import { Clock } from 'pixelarticons/react'
 import { useStore } from 'zustand'
 
+import { formatEuros } from '#/lib/format'
+import { evaluateTotal } from '#/lib/score'
 import { gameStore } from '#/lib/store'
+import { ColoredButton } from '#/ui/ColoredButton'
 import { FillCard } from '#/ui/FillCard'
-import { RaisedSecondaryButton } from '#/ui/RaisedButton'
 
 export const Route = createFileRoute('/games/archive')({
   component: RouteComponent,
@@ -93,30 +95,44 @@ function RouteComponent() {
                   const puzzleId = days.get(day)
                   if (puzzleId === undefined) return <div key={index} />
                   const game = games[puzzleId]
-                  const status = game
-                    ? game.completedAt !== null
-                      ? 'Abgeschlossen'
-                      : 'In Bearbeitung'
-                    : 'Noch nicht gespielt'
+                  const result =
+                    game && game.completedAt !== null
+                      ? evaluateTotal(game.total)
+                      : null
+                  const difference = result
+                    ? formatEuros(game.total).replace(' ', '')
+                    : null
+                  const status = result
+                    ? `${result === 'perfect' ? 'Perfekt abgeschlossen' : 'Abgeschlossen'}, ${difference} Abweichung`
+                    : game
+                      ? 'In Bearbeitung'
+                      : 'Noch nicht gespielt'
                   return (
                     <Link
                       key={puzzleId}
                       to="/games/$puzzleId"
                       params={{ puzzleId: String(puzzleId) }}
-                      className="h-12 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="@container h-14 focus-visible:outline-2 focus-visible:outline-offset-2"
                       aria-label={`${day}. ${date.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}: ${status}`}
                     >
-                      <RaisedSecondaryButton>
-                        <span className="flex flex-col items-center gap-1">
-                          <span>{day}</span>
-                          {game &&
-                            (game.completedAt !== null ? (
-                              <Check aria-hidden="true" className="size-3" />
-                            ) : (
-                              <Clock aria-hidden="true" className="size-3" />
-                            ))}
+                      <ColoredButton
+                        color={result ? resultColors[result] : 'amber'}
+                      >
+                        <span className="grid h-full grid-rows-3 place-items-center py-1">
+                          <span className="row-start-2">{day}</span>
+                          {difference && (
+                            <span className="row-start-3 whitespace-nowrap text-[min(21cqi,0.6875rem)] leading-none tracking-tight">
+                              {difference}
+                            </span>
+                          )}
+                          {game?.completedAt === null && (
+                            <Clock
+                              aria-hidden="true"
+                              className="row-start-3 size-3"
+                            />
+                          )}
                         </span>
-                      </RaisedSecondaryButton>
+                      </ColoredButton>
                     </Link>
                   )
                 })}
@@ -128,3 +144,9 @@ function RouteComponent() {
     </>
   )
 }
+
+const resultColors = {
+  perfect: 'light-lime',
+  within: 'lime',
+  outside: 'red',
+} as const

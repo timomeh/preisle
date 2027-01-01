@@ -1,6 +1,11 @@
 export type GuessDirection = 'none' | 'higher' | 'lower'
 export type GuessBand = 'exact' | 'win' | 'close' | 'far'
 
+export function evaluateTotal(cents: number) {
+  if (cents === 0) return 'perfect'
+  return cents <= 100 ? 'within' : 'outside'
+}
+
 export type Evaluation = {
   direction: GuessDirection
   band: GuessBand
